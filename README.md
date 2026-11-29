@@ -8,7 +8,9 @@
   <a href="https://github.com/firekern/zusia/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/firekern/zusia/ci.yml?branch=main&label=tests&color=d42a3c&labelColor=111111" alt="Tests"></a>
   <a href="https://github.com/firekern/zusia/releases/latest"><img src="https://img.shields.io/github/v/release/firekern/zusia?label=release&color=b85a38&labelColor=111111" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/Zotero-7%20%E2%80%93%2010-c03a64?labelColor=111111" alt="Zotero 7 to 10">
+  <a href="https://zoteroplugins.org/p/zusia"><img src="https://zoteroplugins.org/badge/zusia.svg" alt="Zotero Plugins grade"></a>
   <img src="https://img.shields.io/badge/Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20ACP-6d4fd6?labelColor=111111" alt="Works with Claude Code, Codex, Antigravity, and any ACP agent">
+  <a href="https://agentclientprotocol.com"><img src="https://img.shields.io/badge/Agent%20Client%20Protocol-client-3d6fd8?labelColor=111111" alt="Agent Client Protocol client"></a>
   <img src="https://img.shields.io/badge/no%20API%20keys-0d7f78?labelColor=111111" alt="No API keys">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-2d7d46?labelColor=111111" alt="MIT licence"></a>
   <a href="https://github.com/sponsors/firekern"><img src="https://img.shields.io/badge/sponsor-a%20breakfast-b8862b?labelColor=111111&logo=githubsponsors&logoColor=white" alt="Sponsor a breakfast"></a>
