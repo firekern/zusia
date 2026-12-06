@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.9.0
+
+- 🔍 **Zusia follows Zotero's text size.** **View → Font Size** (⌘+ and ⌘−, Ctrl on Windows and Linux) now grows and shrinks the chat, its maths and its drawings with the rest of Zotero; before, Zusia stayed at 13px whatever Zotero showed. *Settings → Appearance → Size* is now a step around Zotero's size, and wide formulas are fitted again when the size changes. The Settings pane follows the same size.
+- 🖼️ **Drawings read like the text beside them.** A drawing is sized so its labels match the prose and grow with the font, instead of being stretched or squeezed to the pane's width. **Click a drawing** to see it over the whole window; Escape or a click closes it. Labels written as TeX (`v_out`, `W^{T}`, `\lambda`) are typeset with real subscripts, superscripts and Greek letters.
+- ➗ **Maths fixes.** Inline maths written as `$x_5 = $ B`, with a space before the closing `$`, showed raw `$` and `\hat`; it renders now. Punctuation after a formula stays on its line instead of starting the next one alone. The ∎ beside a final display equation no longer runs into a wide equation.
+- 👀 **The assistant can look at the page.** With Claude Code or Codex, each question saves the page you are on, the next one and the quoted passage's page as images in the paper's folder, and the assistant is told to open them for figures, colours, tables and any equation the extracted text garbled ("the green square in Figure 3" now has an answer). At most 1600 px, copied from what the reader has already drawn, the 8 most recent kept.
+- 📍 **It finds the page without searching.** The context names the lines of the text file that hold the page on screen and where the quoted passage starts, so the assistant opens them directly instead of searching for page markers first.
+- ✂️ **Text selected in the PDF goes with your message.** Type "translate this" or "what does this mean?" while text is selected in the reader, and the selection is sent as the quoted passage with its page, as *Ask about this* would.
+- 🔒 **Your own Claude Code hooks and plugins stay out of Zusia.** With *Use my Claude Code settings* on, a Stop hook written for the terminal could keep the assistant working after its answer. Hooks and the plugin folders your settings add are now off in Zusia's chats and memory jobs, unless you turn on the new **Run my Claude Code hooks and plugins**.
+- 💬 **LaTeX and Drawing modes apply when they fit.** They stay on for the whole chat, but a vocabulary question or a plain-prose answer no longer gets displayed equations or a forced drawing.
+- 🪜 **Explain better gives a shorter, simpler answer**, from the intuition, with every symbol defined and one small example, and asks which step lost you. It is no longer offered under two-line answers.
+- ✏️ The assistant is asked to keep drawings to about 25 elements and to break long displays with `aligned`.
+
 ## 1.8.2
 
 - 📋 **Ctrl+C copies what you select in the chat.** Zotero could show a selection in a question or an answer and still leave the clipboard empty, reported on Windows. A selection inside one conversation is now copied as plain text; copying anywhere else in Zotero works as before.
