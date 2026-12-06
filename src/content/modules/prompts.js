@@ -38,8 +38,10 @@ Object.assign(Zusia, {
 			"shapes, paths and text, because the sidebar strips style, script, image, foreignObject, links " +
 			"and external references. It looks best with stroke-width 1.5, rx=\"8\" on boxes, round line caps " +
 			"and joins, font-size 12 (11 for small labels, 13 bold for titles), text-anchor=\"middle\" on " +
-			"centred labels, and arrowheads as a <marker> filled with ink. One idea per drawing, few " +
-			"elements, everything labelled, and the explanation in the prose."
+			"centred labels, and arrowheads as a <marker> filled with ink. Labels may use x_t, W^{T} and " +
+			"\\lambda-style Greek letters, which the sidebar typesets like the prose. One idea per drawing, " +
+			"at most about 25 elements and no taller than about 1.2 times its width: split anything bigger " +
+			"into numbered drawings. Everything labelled, and the explanation in the prose."
 		);
 	},
 
@@ -49,7 +51,7 @@ Object.assign(Zusia, {
 	formattingReminder() {
 		let language = this.getLanguage();
 		return "\n\n(Zusia: " + this.styleCue() + ". Maths in $...$ / $$...$$, no Unicode maths symbols, " +
-			"\\eqref only your own labels; drawings as ```svg with the sidebar's colour names; pages as (p. N), " +
+			"\\eqref only your own labels; long displays broken with aligned at = or +; drawings as ```svg with the sidebar's colour names; pages as (p. N), " +
 			"the printed number when the marker has one." +
 			(language ? " Reply in " + language + " unless this message asks for another language." : "") + ")";
 	},
@@ -87,14 +89,22 @@ Object.assign(Zusia, {
 				"fulltext.md is only an index: the pages are in section files under text/, which the reading map lists. " +
 				"Only fulltext.md and text/ hold the text; cache/ is Zusia's own bookkeeping, so leave it out of your searches.") +
 			" Extraction sometimes garbles equations, tables and figure labels; when it has, say so instead " +
-			"of guessing what was there. If pages were left out to fit, a note at the top says which.\n" +
+			"of guessing what was there" + (inline ? "" : ", or read them off the page image when the note names one") +
+			". If pages were left out to fit, a note at the top says which.\n" +
 			"- " + name.notes + ": the user's own highlights and comments, labelled with the page number " +
 			"printed on the page, which can differ from N. Empty when there are none.\n" +
+			(inline ? "" : "- pages/page-NNN.png, when the note with the question names one: a picture of that PDF page " +
+				"as the reader shows it. The text loses figures, colours, table layout and often equations, so Read " +
+				"the image whenever the question is about a figure, a colour or mark on the page, a table, or an " +
+				"equation the text garbled, and take symbols from the picture rather than from the garbled text.\n") +
 			"- The message itself: maybe a passage they selected (quoted with >, its \"(p. X)\" also a " +
 			"printed number), images, a transcript of earlier turns, and a \"[Context for this question: ...]\" " +
 			"note. Zusia writes that note just before sending, with the text you have this time, the PDF page " +
-			"of the quoted passage and the PDF page the user is viewing, and which PDF page a printed page number " +
-			"in the question means, so trust it over anything older in the chat.\n" +
+			"of the quoted passage and the PDF page the user is viewing" +
+			(inline ? "" : " (with the lines they take in the text file, so you can read those lines directly instead " +
+				"of searching for the page marker)") +
+			", and which PDF page a printed page number in the question means, so trust it over anything older " +
+			"in the chat.\n" +
 			"- <reading_map> and <reading_memory>, when the message has them: the document's outline with page " +
 			"ranges and what the user has read, then where they are now and the notes they asked you to keep. " +
 			"Use them quietly to find your way and to connect the answer to what they have read, without " +

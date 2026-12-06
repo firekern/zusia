@@ -79,6 +79,7 @@ Object.assign(Zusia, {
 				// \qedhere does, unless the equation's number is there.
 				if (last?.matches(".zs-math-block:not(.zs-math-numbered)")) {
 					qed.classList.add("zs-qed-here");
+					last.classList.add("zs-qed-room");
 				}
 				box.appendChild(qed);
 			}
@@ -114,7 +115,9 @@ Object.assign(Zusia, {
 			"\\\\\\(.+?\\\\\\)",
 			"\\\\\\[.+?\\\\\\]",
 			// $…$ that does not open or close on a space, so prices like "$5 and $10" stay text.
-			"\\$(?=[^\\s$])(?:[^$\\\\\\n]|\\\\.)+?(?<=[^\\s\\\\]|\\\\[,;!| ])\\$(?!\\d)",
+			// A space before the closing $ is allowed after a relation or a command, as in
+			// "$x_5 = $ B", which the assistant writes in worked examples.
+			"\\$(?=[^\\s$])(?:[^$\\\\\\n]|\\\\.)+?(?<=[^\\s\\\\]|\\\\[,;!| ]|(?:[=<>]|\\\\[a-zA-Z]+)[ \\t]+)\\$(?!\\d)",
 			"\\*\\*(?:[^*$]|\\$[^$]*\\$)+\\*\\*",
 			"__(?:[^_$]|\\$[^$]*\\$)+__",
 			"\\\\textbf\\{[^{}]*\\}",
@@ -199,7 +202,18 @@ Object.assign(Zusia, {
 			else {
 				wrap("em", token.slice(1, -1));
 			}
-			last = match.index + token.length;
+			if (/^(\$|\\[(\[])/.test(token)) {
+				// Punctuation right after a formula stays on its line, as in print: a lone
+				// "." at the start of the next line is what a wide pane or a large font gave.
+				let punct = text.slice(pattern.lastIndex).match(/^[.,;:!?)\]]+/);
+				if (punct) {
+					let glued = this.el(doc, "span", "zs-nowrap");
+					glued.append(parent.lastChild, doc.createTextNode(punct[0]));
+					parent.appendChild(glued);
+					pattern.lastIndex += punct[0].length;
+				}
+			}
+			last = pattern.lastIndex;
 		}
 		if (last < text.length) {
 			parent.appendChild(doc.createTextNode(this.latexText(text.slice(last))));

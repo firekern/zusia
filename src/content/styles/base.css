@@ -15,7 +15,7 @@
 .zs-prefs {
 	--zs-accent: var(--accent-blue, #4072e5);
 	--zs-accent-text: #fff;
-	--zs-font-size: 13px;
+	--zs-font-size: var(--zotero-font-size, 13px);
 
 	--zs-text: var(--fill-primary, rgba(0, 0, 0, 0.85));
 	--zs-muted: var(--fill-secondary, rgba(0, 0, 0, 0.55));

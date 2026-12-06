@@ -122,10 +122,8 @@ Object.assign(Zusia, {
 		if (backend === "claude") {
 			let args = ["-p", "--output-format", "stream-json", "--verbose", "--model", "haiku", "--tools=",
 				"--strict-mcp-config", "--no-session-persistence"];
-			if (!this.getPref("useClaudeUserSettings")) {
-				args.push("--setting-sources=");
-			}
-			return args;
+			// The user's hooks would run after every memory job as after a chat turn.
+			return [...args, ...this.claudeSettingsArgs()];
 		}
 		return ["--output-format", "stream-json", "--sandbox", "--effort", "low"];
 	},

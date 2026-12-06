@@ -155,7 +155,9 @@ Object.assign(Zusia, {
 			}
 			view.send(prompt);
 		});
-		explain.title = "Ask for a clearer, step-by-step explanation";
+		explain.title = "Ask again, shorter and simpler, from the intuition";
+		// A two-line answer (a yes, a word's meaning, a sum) has nothing to explain again.
+		explain.hidden = msg.text.length < 600;
 		footer.append(explain, this.el(doc, "span", "zs-spacer"));
 
 		if (byline) {

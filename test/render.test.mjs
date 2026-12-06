@@ -477,3 +477,54 @@ test("fitting the formulas lays the conversation out a few times, not once per f
 	assert.ok(layouts > 0 && layouts <= 6, layouts + " layouts for a fresh fit");
 	fitted();
 });
+
+test("inline maths may close after a space that follows a relation, as in worked examples", () => {
+	const c = render(env, "That is (3) with $x_2 = x_5 = $ B, so $\\hat{x}_6 \\approx x_3 = $ C.");
+	assert.equal(c.querySelectorAll("math").length, 2);
+	// MathML keeps its TeX in an annotation: only the text around the formulas counts.
+	c.querySelectorAll("math").forEach(m => m.remove());
+	assert.ok(!/[$\\]/.test(c.textContent), c.textContent);
+	const prices = render(env, "It costs $5 and $10 later.");
+	assert.equal(prices.querySelectorAll("math").length, 0, "prices stay text");
+});
+
+test("punctuation after inline maths stays on the formula's line", () => {
+	const c = render(env, "A metric holds if $d(x, y) = 0 \\iff x = y$. Then $a$, $b$; done");
+	const glued = [...c.querySelectorAll(".zs-nowrap")];
+	assert.deepEqual(glued.map(g => g.lastChild.textContent), [".", ",", ";"]);
+	assert.ok(glued.every(g => g.firstChild.querySelector("math") || g.firstChild.localName === "math" || g.firstChild.classList.contains("zs-math")));
+	assert.ok(c.textContent.includes(". Then"), c.textContent);
+});
+
+test("drawings: TeX in labels is typeset, and the drawing is sized by its viewBox in em", () => {
+	const c = render(env, [
+		"```svg",
+		'<svg viewBox="0 0 360 120"><text x="60" y="40" text-anchor="middle">v_out = W^{T} x_t</text>',
+		'<text x="200" y="40">$\\lambda \\cdot \\ell_1$ \\unknown</text></svg>',
+		"```",
+	].join("\n"));
+	const canvas = c.querySelector(".zs-figure-canvas");
+	assert.equal(canvas.style.getPropertyValue("--zs-vbw"), "360");
+	const [first, second] = c.querySelectorAll(".zs-figure-canvas svg > text");
+	const scripts = [...first.querySelectorAll("tspan[font-size]")].map(t => [t.textContent, t.getAttribute("dy")]);
+	assert.deepEqual(scripts, [["out", "0.3em"], ["T", "-0.45em"], ["t", "0.3em"]]);
+	assert.equal(first.textContent.replace(/\u200b/g, ""), "vout = WT xt");
+	assert.equal(second.textContent.replace(/\u200b/g, ""), "λ · ℓ1 \\unknown", "unknown commands stay as written");
+});
+
+test("drawings: a click opens the drawing over the window, Escape closes it", () => {
+	const c = render(env, '```svg\n<svg viewBox="0 0 300 200"><rect x="1" y="1" width="20" height="20" fill="accent"/></svg>\n```');
+	const doc = c.ownerDocument;
+	const root = doc.createElement("div");
+	root.className = "zs-root";
+	root.appendChild(c);
+	doc.body.appendChild(root);
+	c.querySelector(".zs-figure-canvas").click();
+	const box = doc.querySelector(".zs-lightbox");
+	assert.ok(box, "viewer opened");
+	assert.equal(box.style.getPropertyValue("--zs-vbh"), "200");
+	assert.ok(box.querySelector("svg rect"));
+	box.dispatchEvent(new doc.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+	assert.equal(doc.querySelector(".zs-lightbox"), null);
+	root.remove();
+});

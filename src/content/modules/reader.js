@@ -5,6 +5,11 @@ Object.assign(Zusia, {
 	// PDF reader: ask about a selection, capture the current page
 	// ---------------------------------------------------------------------
 
+	// A page image's long side: enough to read a subscript, and about what an image
+	// model scales a page to anyway.
+	PAGE_IMAGE_MAX_SIDE: 1600,
+	PAGE_IMAGES_KEPT: 8,
+
 	registerReaderHooks() {
 		Zotero.Reader.registerEventListener("renderTextSelectionPopup", (event) => {
 			try {
@@ -132,37 +137,121 @@ Object.assign(Zusia, {
 		return (Zotero.Reader._readers || []).find(matches) || null;
 	},
 
-	// Copies the page on screen from pdf.js's own canvas (already rendered at the
-	// current zoom), on white, into an attachment.
-	async captureReaderPage(view, reader) {
-		let internal = reader._internalReader;
+	// The pdf.js viewer of the view the user last worked in (either half of a split view).
+	pdfViewer(reader) {
+		let internal = reader && reader._internalReader;
 		let pdfView = internal && (internal._lastView || internal._primaryView);
 		let frame = pdfView && pdfView._iframeWindow;
 		frame = frame && (frame.wrappedJSObject || frame);
-		let viewer = frame && frame.PDFViewerApplication && frame.PDFViewerApplication.pdfViewer;
+		return (frame && frame.PDFViewerApplication && frame.PDFViewerApplication.pdfViewer) || null;
+	},
+
+	// The canvas pdf.js drew 0-based page `i` on, or null: pdf.js draws only the pages
+	// near the view and frees the others.
+	drawnPage(viewer, i) {
+		let pageView = viewer.getPageView(i);
+		let source = pageView && (pageView.canvas || pageView.div?.querySelector("canvas"));
+		return source && source.width ? source : null;
+	},
+
+	// The text selected in the reader right now, as the annotation its selection popup
+	// holds (text, pageLabel, position), or null. The reader clears the popup with the
+	// selection, so an old selection is never picked up.
+	liveSelection(reader) {
+		let state = reader && reader._internalReader && reader._internalReader._state;
+		let popup = state && (state.primaryViewSelectionPopup || state.secondaryViewSelectionPopup);
+		let annotation = popup && popup.annotation;
+		return annotation && String(annotation.text || "").trim() ? annotation : null;
+	},
+
+	// PNGs of the 0-based PDF `pages`, copied from pdf.js's canvases into pages/ of the paper
+	// folder, for the agents that can open an image: extraction loses figures, colours and
+	// tables, and garbles equations. cache/page-images.json records each copy; a page is
+	// copied again only for a new version of the file (`stamp`) or a canvas drawn much
+	// sharper than the saved copy, which was taken zoomed out. Pages not drawn and never
+	// saved are skipped. Past PAGE_IMAGES_KEPT, the least recently used copies are deleted.
+	async pageImages(dir, reader, pages, stamp, doc) {
+		let viewer = this.pdfViewer(reader);
 		if (!viewer) {
 			throw new Error("the PDF view is not ready");
 		}
-		let pageView = viewer.getPageView(viewer.currentPageNumber - 1);
-		let source = pageView && (pageView.canvas || pageView.div?.querySelector("canvas"));
-		if (!source || !source.width) {
-			throw new Error("the page has not been drawn yet; scroll to it and try again");
+		let manifestPath = OS.Path.join(dir, "cache", "page-images.json");
+		let manifest = await this.readJSON(manifestPath, { stamp, pages: {} });
+		let entries = manifest.stamp === stamp ? manifest.pages : {};
+		let doomed = manifest.stamp === stamp ? [] : Object.values(manifest.pages).map(e => e.file);
+		await this.ensureCacheDir(dir);
+		await Zotero.File.createDirectoryIfMissingAsync(OS.Path.join(dir, "pages"));
+		let now = Date.now();
+		let out = [];
+		for (let i of pages) {
+			let file = "pages/page-" + String(i + 1).padStart(3, "0") + ".png";
+			let path = OS.Path.join(dir, ...file.split("/"));
+			let saved = entries[i] && (await OS.File.exists(path)) ? entries[i] : null;
+			let source = i < viewer.pagesCount ? this.drawnPage(viewer, i) : null;
+			if (source) {
+				let scale = Math.min(1, this.PAGE_IMAGE_MAX_SIDE / Math.max(source.width, source.height));
+				let width = Math.round(source.width * scale);
+				if (!saved || width > saved.width * 1.25) {
+					await this.savePageCanvas(doc, source, path, scale);
+					saved = { file, width };
+				}
+			}
+			if (!saved) {
+				if (i < viewer.pagesCount) {
+					this.log("pageImages: PDF page " + (i + 1) + " is not drawn in the reader, so it has no image");
+				}
+				continue;
+			}
+			entries[i] = { file, width: saved.width, used: now };
+			out.push({ page: i, file });
 		}
-		let doc = view.doc;
+		let byUse = Object.keys(entries).sort((a, b) => entries[b].used - entries[a].used);
+		for (let key of byUse.slice(this.PAGE_IMAGES_KEPT)) {
+			doomed.push(entries[key].file);
+			delete entries[key];
+		}
+		let kept = new Set(Object.values(entries).map(e => e.file));
+		for (let file of doomed.filter(f => !kept.has(f))) {
+			let path = OS.Path.join(dir, ...file.split("/"));
+			if (await OS.File.exists(path)) {
+				await OS.File.remove(path);
+			}
+		}
+		await this.writeAtomic(manifestPath, JSON.stringify({ stamp, pages: entries }));
+		return out;
+	},
+
+	// pdf.js's canvas at `scale`, on white (its pages are transparent), as a PNG at `path`.
+	async savePageCanvas(doc, source, path, scale) {
 		let canvas = doc.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
-		canvas.width = source.width;
-		canvas.height = source.height;
+		canvas.width = Math.round(source.width * scale);
+		canvas.height = Math.round(source.height * scale);
 		let context = canvas.getContext("2d");
 		context.fillStyle = "#ffffff";
 		context.fillRect(0, 0, canvas.width, canvas.height);
-		context.drawImage(source, 0, 0);
+		context.drawImage(source, 0, 0, canvas.width, canvas.height);
 		let blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
 		if (!blob) {
 			throw new Error("the page could not be copied");
 		}
+		await Zotero.File.putContentsAsync(path, blob);
+	},
+
+	// Copies the page on screen from pdf.js's own canvas (already rendered at the
+	// current zoom), on white, into an attachment.
+	async captureReaderPage(view, reader) {
+		let viewer = this.pdfViewer(reader);
+		if (!viewer) {
+			throw new Error("the PDF view is not ready");
+		}
+		let pageView = viewer.getPageView(viewer.currentPageNumber - 1);
+		let source = this.drawnPage(viewer, viewer.currentPageNumber - 1);
+		if (!source) {
+			throw new Error("the page has not been drawn yet; scroll to it and try again");
+		}
 		await Zotero.File.createDirectoryIfMissingAsync(OS.Path.join(view.ctx.dir, "attachments"));
 		let path = this.attachmentPath(view.ctx.dir, "png");
-		await Zotero.File.putContentsAsync(path, blob);
+		await this.savePageCanvas(view.doc, source, path, 1);
 		this.stagePath(view, path);
 		if (!view.input.value.trim()) {
 			view.input.value = "Page " + (pageView.pageLabel || viewer.currentPageNumber) + ": ";

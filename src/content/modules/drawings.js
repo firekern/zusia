@@ -42,7 +42,12 @@ Object.assign(Zusia, {
 		}
 		let figure = this.el(doc, "div", "zs-figure");
 		let canvas = this.el(doc, "div", "zs-figure-canvas");
+		// Drawn at one user unit per pixel of 13px text, so its 12-unit labels read like the
+		// prose beside it and grow with Zotero's font size; a narrower pane shrinks it.
+		canvas.style.setProperty("--zs-vbw", String(Number(svg.getAttribute("viewBox").split(/[\s,]+/)[2])));
 		canvas.appendChild(svg);
+		canvas.title = "Click to enlarge";
+		this.asButton(canvas, () => this.openDrawingViewer(figure, source));
 		let head = this.el(doc, "div", "zs-figure-tools");
 		let sourceBlock = this.renderCodeBlock(doc, source, "svg");
 		sourceBlock.hidden = true;
@@ -60,6 +65,47 @@ Object.assign(Zusia, {
 		head.append(toggle, copy, save);
 		figure.append(canvas, head, sourceBlock);
 		return figure;
+	},
+
+	// The drawing over the whole window, for a pane too narrow to read its labels.
+	openDrawingViewer(figure, source) {
+		let doc = figure.ownerDocument;
+		let root = figure.closest(".zs-root");
+		let svg = this.sanitizeSvg(doc, source);
+		let XHTML = "http://www.w3.org/1999/xhtml";
+		let overlay = doc.createElementNS(XHTML, "div");
+		overlay.className = "zs-lightbox";
+		overlay.setAttribute("role", "dialog");
+		overlay.setAttribute("aria-label", "Drawing");
+		overlay.tabIndex = -1;
+		// The overlay lives outside the chat, so it takes the chat's theme colours with it.
+		let style = doc.defaultView.getComputedStyle(root);
+		for (let name of ["--zs-text", "--zs-ground", "--zs-line", "--zs-accent", ...this.DRAWING_COLORS.map(c => "--zs-d-" + c)]) {
+			overlay.style.setProperty(name, style.getPropertyValue(name));
+		}
+		let box = svg.getAttribute("viewBox").split(/[\s,]+/).map(Number);
+		overlay.style.setProperty("--zs-vbw", String(box[2]));
+		overlay.style.setProperty("--zs-vbh", String(box[3]));
+		overlay.style.fontFamily = style.fontFamily;
+		let canvas = doc.createElementNS(XHTML, "div");
+		canvas.className = "zs-lightbox-canvas";
+		canvas.appendChild(svg);
+		overlay.appendChild(canvas);
+		let close = () => {
+			overlay.remove();
+			figure.querySelector(".zs-figure-canvas")?.focus();
+		};
+		overlay.addEventListener("click", close);
+		overlay.addEventListener("keydown", (event) => {
+			if (event.key === "Escape") {
+				event.preventDefault();
+				event.stopPropagation();
+				close();
+			}
+		});
+		doc.documentElement.appendChild(overlay);
+		overlay.focus();
+		return overlay;
 	},
 
 	renderDrawingPlaceholder(doc) {
@@ -289,7 +335,53 @@ Object.assign(Zusia, {
 		}
 		this.fitDrawing(svg);
 		this.themeDrawing(svg);
+		this.typesetLabels(doc, svg);
 		return svg;
+	},
+
+	LABEL_SYMBOLS: {
+		alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", varepsilon: "ε", theta: "θ",
+		lambda: "λ", mu: "μ", pi: "π", rho: "ρ", sigma: "σ", tau: "τ", phi: "φ", varphi: "φ",
+		omega: "ω", Delta: "Δ", Sigma: "Σ", Omega: "Ω", Phi: "Φ", ell: "ℓ", cdot: "·", times: "×",
+		to: "→", rightarrow: "→", leftarrow: "←", in: "∈", approx: "≈", le: "≤", leq: "≤",
+		ge: "≥", geq: "≥", neq: "≠", sum: "∑", infty: "∞", nabla: "∇", partial: "∂",
+	},
+
+	// Labels written as TeX ("v_out", "x^{2}", "\\lambda") would otherwise show the
+	// markup, next to prose that typesets the same symbols. A script is a smaller tspan
+	// shifted with dy (Gecko has no baseline-shift), and a zero-width tspan after it
+	// shifts the rest of the line back.
+	typesetLabels(doc, svg) {
+		let SVG_NS = "http://www.w3.org/2000/svg";
+		let script = /([_^])(?:\{([^{}]+)\}|([A-Za-z0-9\u0370-\u03ff]+))/g;
+		let symbols = text => text.replace(/\$/g, "").replace(/\\([A-Za-z]+)/g,(m, name) => this.LABEL_SYMBOLS[name] ?? m);
+		for (let el of svg.querySelectorAll("text, tspan")) {
+			for (let node of [...el.childNodes].filter(n => n.nodeType === 3)) {
+				let text = symbols(node.nodeValue);
+				if (!/[_^]/.test(text)) {
+					node.nodeValue = text;
+					continue;
+				}
+				let parts = [];
+				let last = 0;
+				for (let m of text.matchAll(script)) {
+					let sub = m[1] === "_";
+					parts.push(doc.createTextNode(text.slice(last, m.index)));
+					let t = doc.createElementNS(SVG_NS, "tspan");
+					t.setAttribute("font-size", "75%");
+					t.setAttribute("dy", sub ? "0.3em" : "-0.45em");
+					t.textContent = m[2] ?? m[3];
+					let back = doc.createElementNS(SVG_NS, "tspan");
+					// In the parent's size: the script's shift times 75%.
+					back.setAttribute("dy", sub ? "-0.225em" : "0.3375em");
+					back.textContent = "\u200b";
+					parts.push(t, back);
+					last = m.index + m[0].length;
+				}
+				parts.push(doc.createTextNode(text.slice(last)));
+				node.replaceWith(...parts);
+			}
+		}
 	},
 
 	// Sizes a drawing to the sidebar's width and drops a full-size background rectangle,

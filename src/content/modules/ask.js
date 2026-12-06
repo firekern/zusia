@@ -148,6 +148,40 @@ Object.assign(Zusia, {
 		view.input.focus();
 	},
 
+	// Claude Code's Read and Codex's image viewer open a PNG in the paper folder. Antigravity
+	// gets no files, the APIs no tools, and what an ACP agent's tools read varies.
+	readsPageImages(backend) {
+		return backend === "claude" || backend === "codex";
+	},
+
+	// The pages worth a picture: the quoted passage's, the one on screen and the next,
+	// which a figure or an equation often runs onto.
+	imagedPages(files) {
+		let next = Number.isInteger(files.currentPage) ? files.currentPage + 1 : null;
+		return [...new Set([files.selectedPage, files.currentPage, next])].filter(Number.isInteger);
+	},
+
+	// A message with no quote, sent while text is selected in the reader on screen, asks
+	// about that text ("translate this sentence"): it goes in as the quoted passage, with
+	// its page, as the reader's "Ask about this" would have put it.
+	attachLiveSelection(pending, question, reader) {
+		if (pending.selection || !reader || /^>/m.test(question || "")) {
+			return question;
+		}
+		let live = this.liveSelection(reader);
+		if (!live) {
+			return question;
+		}
+		pending.selection = {
+			text: String(live.text).trim(),
+			pageLabel: live.pageLabel || "",
+			position: live.position || null,
+			attachmentID: reader.itemID,
+		};
+		pending.question = this.selectionPrompt(live.text, live.pageLabel, false) + (question || "");
+		return pending.question;
+	},
+
 	async ask(ctx, question, pending) {
 		let { backend } = pending;
 		let label = this.BACKENDS[backend].label;
@@ -156,16 +190,31 @@ Object.assign(Zusia, {
 			let win = Zotero.getMainWindow();
 			let reader = this.readerFor(ctx, win);
 			let currentPage = this.readerPageIndex(reader);
+			// A reader in a background tab still steers which pages are kept, but the user is not looking at it.
+			let onScreen = reader && (!reader.tabID || reader.tabID === win?.Zotero_Tabs?.selectedID);
+			// Runs before the first await, so showPending, which starts right after, shows the
+			// question with the passage it now carries.
+			question = this.attachLiveSelection(pending, question, onScreen ? reader : null);
 			let selection = pending.selection;
 			let selectedPage = selection && selection.position ? selection.position.pageIndex : null;
 			let files = await this.exportContext(this.withOpenAttachment(ctx, reader),
 				{ focus: [selectedPage, currentPage].filter(Number.isInteger), reader });
 			files.selectedPage = Number.isInteger(selectedPage) ? selectedPage : null;
-			// A reader in a background tab still steers which pages are kept, but the user is not looking at it.
-			let onScreen = reader && (!reader.tabID || reader.tabID === win?.Zotero_Tabs?.selectedID);
 			files.currentPage = onScreen ? currentPage : null;
 			files.query = question || "";
 			files.selectionText = selection ? selection.text || "" : "";
+			let located = [files.selectedPage, files.currentPage].filter(Number.isInteger);
+			Object.assign(files, await this.locateInText(ctx.dir, files, located));
+			if (this.readsPageImages(backend) && reader && located.length) {
+				try {
+					files.pageImages = await this.pageImages(ctx.dir, reader, this.imagedPages(files),
+						await this.fileStamp(this.withOpenAttachment(ctx, reader).attachmentItem), win.document);
+				}
+				catch (e) {
+					// The images only help: the question goes on with the text alone.
+					this.logError("pageImages", e);
+				}
+			}
 			if (Number.isInteger(selectedPage) && selection.pageLabel) {
 				await this.recordAnchor(ctx.dir, selectedPage, selection.pageLabel);
 			}

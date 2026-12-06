@@ -22,7 +22,18 @@
 	position: relative;
 	margin: 4px 0 12px;
 }
-.zs-figure-canvas svg {
+.zs-figure-canvas {
+	max-width: calc(var(--zs-vbw, 360) * 1em / 13);
+	margin-inline: auto;
+	cursor: zoom-in;
+	border-radius: var(--zs-radius-control);
+}
+.zs-figure-canvas:focus-visible {
+	outline: 2px solid var(--zs-accent-line);
+	outline-offset: 2px;
+}
+.zs-figure-canvas svg,
+.zs-lightbox-canvas svg {
 	display: block;
 	width: 100%;
 	height: auto;
@@ -33,7 +44,8 @@
 	font-family: inherit;
 	font-size: 12px;
 }
-.zs-figure-canvas svg text {
+.zs-figure-canvas svg text,
+.zs-lightbox-canvas svg text {
 	font-family: inherit;
 	stroke: none;
 }
@@ -73,4 +85,26 @@
 	min-height: 120px;
 	border: 1px dashed var(--zs-line);
 	border-radius: var(--zs-radius-card);
+}
+
+/* Click to enlarge: over the whole window, on the chat's own background. */
+.zs-lightbox {
+	position: fixed;
+	inset: 0;
+	z-index: 2147483000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 4vh 4vw;
+	background: color-mix(in srgb, var(--zs-ground, #f2f2f2) 94%, transparent);
+	cursor: zoom-out;
+	outline: none;
+}
+.zs-lightbox-canvas {
+	/* As large as the window allows, up to three times its size in the pane. */
+	width: min(92vw, calc(var(--zs-vbw, 360) * 3px), calc(88vh * var(--zs-vbw, 360) / var(--zs-vbh, 240)));
+	color: var(--zs-d-ink);
+}
+.zs-lightbox-canvas svg {
+	max-height: 92vh;
 }

@@ -27,9 +27,10 @@ Zusia = {
 		{ label: "Limitations", prompt: "What are the limitations of this paper?" },
 	],
 	DEFAULT_EXPLAIN_PROMPT:
-		"That explanation didn't click for me. Explain it again, better: start from the intuition " +
-		"in plain words, then build up step by step, define every symbol before you use it, work " +
-		"through one concrete example, and point out the most common confusion. Use LaTeX for all maths.",
+		"That explanation didn't click for me. Explain it again, shorter and simpler than your last " +
+		"answer, not longer: start from the intuition in plain words, keep only the steps that " +
+		"matter, define every symbol the moment it appears, and use one small concrete example. " +
+		"If you can't tell which step lost me, end by asking which one it was.",
 	// Agent CLIs the sidebar can drive. Each runs on the user's own subscription login.
 	// `models` are the fixed choices; Codex adds the ones listed in Settings and
 	// Antigravity adds whatever `agy models` reports.
@@ -177,9 +178,12 @@ Zusia = {
 			icon: "drawing",
 			key: "D",
 			title: "Ask for a drawing in the answer",
-			instruction: "Drawing mode: include at least one drawing that helps with this answer, as an " +
-				"```svg block following the drawing notes, even in a short answer. It shows up right in the " +
-				"sidebar, so there's nothing to save or open.",
+			// Sent with every message while on, so it must not force a drawing onto a question
+			// about a word or a reference, where nothing can be drawn.
+			instruction: "Drawing mode: it stays on for the whole chat. When a structure, a process, a geometry or a " +
+				"comparison can be drawn, include a drawing that helps, as an ```svg block following the " +
+				"drawing notes, even in a short answer. It shows up right in the sidebar, so there's nothing " +
+				"to save or open. If nothing in this question can be drawn usefully, ignore this mode.",
 		},
 		latex: {
 			label: "LaTeX",
@@ -188,17 +192,23 @@ Zusia = {
 			title: "Ask for the maths written out in LaTeX",
 			// Earlier wording asked for "rigorous mathematics" with theorem boxes and turned
 			// every answer into a treatise; this one sets the notation and leaves the voice alone.
-			instruction: "LaTeX mode: the user wants the maths written out properly this time. Put the " +
-				"key steps in displayed equations, rendered in the sidebar rather than as source in a code " +
-				"block, and label the ones you refer back to. Keep talking in normal sentences between the " +
-				"equations: this changes the notation, not the genre, so leave out theorem and proof " +
-				"scaffolding unless the question asks for a proof.",
+			// It is sent with every message while on: an older "this time" put displayed
+			// equations into answers about vocabulary and a referee report.
+			instruction: "LaTeX mode: it stays on for the whole chat. When the answer involves maths, " +
+				"write it out properly. Put the key steps in displayed equations, rendered in the sidebar rather than " +
+				"as source in a code block, and label the ones you refer back to. Keep talking in normal " +
+				"sentences between the equations: this changes the notation, not the genre, so leave out " +
+				"theorem and proof scaffolding unless the question asks for a proof. If the answer has no " +
+				"maths (a word, a translation, a reference, prose), ignore this mode and invent none.",
 		},
 	},
 	// Answer languages offered in Settings → Chat; "" answers in the language of the question.
 	LANGUAGES: ["", "English", "Italiano", "Français", "Deutsch", "Español", "Português", "Nederlands",
 		"Polski", "Русский", "Türkçe", "中文", "日本語", "한국어"],
-	FONT_SIZES: { small: "12px", default: "13px", large: "14.5px" },
+	// Scales of Zotero's own text size (View → Font Size), so the chat, its maths and its
+	// drawings grow and shrink with the rest of Zotero; at Zotero's default (13px on
+	// macOS) these are the 12, 13 and 14.5px Zusia had before it followed Zotero.
+	FONT_SIZES: { small: 12 / 13, default: 1, large: 14.5 / 13 },
 	FONTS: { zotero: "Zotero", sans: "Sans", serif: "Serif", mono: "Mono" },
 	// How answers are written (Settings → Behaviour). Each choice adds one sentence to the
 	// system prompt, and its `cue` to the short style line repeated with every question.

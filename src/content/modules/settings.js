@@ -259,6 +259,11 @@ Object.assign(Zusia, {
 		return this.contrast(hex, "#ffffff") >= this.contrast(hex, "#1a1a1a") ? "#ffffff" : "#1a1a1a";
 	},
 
+	// --zotero-font-size is set by Zotero.UIProperties on every window root it manages.
+	fontSizeCSS(size) {
+		return "calc(var(--zotero-font-size, 13px) * " + this.FONT_SIZES[size] + ")";
+	},
+
 	applyAppearance(root, appearance = this.getAppearance()) {
 		if (appearance.accent) {
 			root.style.setProperty("--zs-accent", appearance.accent);
@@ -267,7 +272,7 @@ Object.assign(Zusia, {
 			root.style.removeProperty("--zs-accent");
 		}
 		root.style.setProperty("--zs-accent-text", this.textOn(appearance.accent || this.ZOTERO_ACCENT));
-		root.style.setProperty("--zs-font-size", this.FONT_SIZES[appearance.size]);
+		root.style.setProperty("--zs-font-size", this.fontSizeCSS(appearance.size));
 		root.dataset.style = appearance.style;
 		root.dataset.bubble = appearance.bubble;
 		root.dataset.corners = appearance.corners || (appearance.style === "glass" ? "round" : "rounded");
@@ -523,6 +528,15 @@ Object.assign(Zusia, {
 		for (let backend of Object.keys(this.BACKENDS)) {
 			this.watchBackendPrefs(backend);
 		}
+		// Zotero's View → Font Size: the CSS follows on its own, but every formula was fitted
+		// to the old size. Zotero's own observer sets the new size, maybe after this one runs.
+		this._prefObservers.push(Zotero.Prefs.registerObserver("fontSize", () => {
+			Zotero.getMainWindow()?.setTimeout(() => {
+				for (let root of this.allRoots()) {
+					this.fitWideContent(root, { fresh: true });
+				}
+			}, 50);
+		}));
 	},
 
 	unwatchPrefs() {

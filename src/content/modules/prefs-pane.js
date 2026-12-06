@@ -188,6 +188,9 @@ Object.assign(Zusia, {
 				body.appendChild(this.row(doc, "Use my Claude Code settings",
 					this.switchControl(doc, !!this.getPref("useClaudeUserSettings"), v => this.setPref("useClaudeUserSettings", v)),
 					"Loads ~/.claude settings, CLAUDE.md and MCP servers. Off by default: instructions written for the terminal do not fit a sidebar."));
+				body.appendChild(this.row(doc, "Run my Claude Code hooks and plugins",
+					this.switchControl(doc, !!this.getPref("claudeUserHooks"), v => this.setPref("claudeUserHooks", v)),
+					"With your settings on, their hooks (Stop, PreCompact…) run in every answer. Off by default: a Stop hook can keep the assistant working after it has answered."));
 			}
 			card.body.appendChild(details);
 

@@ -799,6 +799,17 @@ async function testDockFollows(win, CS) {
 		{ dockLeft: Math.round(dockRect.left), reader: [Math.round(tab.left), Math.round(tab.width)] });
 	await snapshot(win, "zotero-dock-reader");
 
+	// The page image Claude Code and Codex are pointed at: pdf.js's canvas, capped and cached.
+	let imageDir = PathUtils.join(outDir, "page-images");
+	await IOUtils.makeDirectory(imageDir, { ignoreExisting: true });
+	let images = await CS.pageImages(imageDir, reader, [CS.readerPageIndex(reader)], "integration", doc).catch(e => String(e));
+	let png = Array.isArray(images) && images.length ? await IOUtils.read(PathUtils.join(imageDir, ...images[0].file.split("/"))) : null;
+	// A PNG's IHDR holds width and height, big-endian, at bytes 16 and 20.
+	let size = png && [16, 20].map(offset => new DataView(png.buffer, png.byteOffset).getUint32(offset));
+	check("page images: the page on screen is saved as a PNG no larger than the cap", !!size && size[0] > 200 &&
+		Math.max(...size) <= CS.PAGE_IMAGE_MAX_SIDE, { images, size });
+	check("page images: a reader with nothing selected has no live selection", CS.liveSelection(reader) === null);
+
 	// Beside a PDF, a drag of the dock's edge resizes the reader, whose windows then
 	// send resize events up to the main window: the edge must stay under the pointer.
 	let grip = dock.querySelector(".zs-dock-resizer").getBoundingClientRect();

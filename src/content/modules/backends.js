@@ -180,6 +180,22 @@ Object.assign(Zusia, {
 		return OS.Path.join(ctx.dir, "system.md");
 	},
 
+	// Loaded settings bring the user's hooks and plugins with them, and a Stop hook written
+	// for the terminal kept the agent working on after the answer. disableAllHooks stops
+	// the hooks of settings and plugins alike; an empty CLAUDE_CODE_PLUGIN_DIRS drops the
+	// plugin folders a settings "env" adds (checked against Claude Code 2.1.337). Plugins
+	// enabled by name stay loaded, their hooks off and their skills out of reach of Read,
+	// Grep and Glob. Mozilla's Windows quoting escapes the inner quotes: one argument.
+	claudeSettingsArgs() {
+		if (!this.getPref("useClaudeUserSettings")) {
+			return ["--setting-sources="];
+		}
+		if (!this.getPref("claudeUserHooks")) {
+			return ["--settings", JSON.stringify({ disableAllHooks: true, env: { CLAUDE_CODE_PLUGIN_DIRS: "" } })];
+		}
+		return [];
+	},
+
 	// Flags shared by every run of a backend: model, effort and anything else
 	// chosen in the composer. Kept separate so tests can check them.
 	// "-p" with no positional prompt reads the prompt from stdin; given both, Claude
@@ -204,9 +220,7 @@ Object.assign(Zusia, {
 		// By default the sidebar ignores ~/.claude settings and CLAUDE.md, whose
 		// instructions (artifacts, diagrams, output styles) do not fit a sidebar.
 		// One "--flag=" argument, never "--flag" "": Windows drops an empty argument (#1).
-		if (!this.getPref("useClaudeUserSettings")) {
-			args.push("--setting-sources=");
-		}
+		args.push(...this.claudeSettingsArgs());
 		if (session) {
 			args.push("--resume", session.id);
 		}

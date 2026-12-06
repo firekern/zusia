@@ -370,15 +370,117 @@ Object.assign(Zusia, {
 			parts.push(this.coverageText(coverage || full.file));
 		}
 		if (Number.isInteger(files && files.selectedPage)) {
-			parts.push("the quoted passage is on " + this.pdfPageName(files.selectedPage, structure));
+			let quote = withFiles && files.quoteLine;
+			parts.push("the quoted passage is on " + this.pdfPageName(files.selectedPage, structure) +
+				(quote ? ", starting at line " + quote.line + " of " + quote.file : this.linesOf(files, files.selectedPage, withFiles, false)));
 		}
 		if (Number.isInteger(files && files.currentPage)) {
-			parts.push("the user is viewing " + this.pdfPageName(files.currentPage, structure) + this.placeOf(files, files.currentPage, withFiles));
+			parts.push("the user is viewing " + this.pdfPageName(files.currentPage, structure) + this.placeOf(files, files.currentPage, withFiles) +
+				this.linesOf(files, files.currentPage, withFiles, this.isBook(files)));
+		}
+		if (files && files.pageImages && files.pageImages.length) {
+			parts.push(files.pageImages.map(p => "an image of PDF page " + (p.page + 1) + " is " + p.file).join(", ") +
+				"; Read it for figures, colours, tables and any equation the text garbled");
 		}
 		if (files) {
 			parts.push(...this.pageTranslations(files));
 		}
 		return "\n\n[Context for this question: " + parts.join("; ") + ".]";
+	},
+
+	// ", lines 26–58 of fulltext.md"; `named` when placeOf already named a book's section file.
+	linesOf(files, i, withFiles, named) {
+		let at = withFiles && files.textLines && files.textLines[i];
+		if (!at) {
+			return "";
+		}
+		return ", lines " + at.first + "–" + at.last + (named ? "" : " of " + at.file);
+	},
+
+	// The text file page `i` is in: fulltext.md, or a book's section file.
+	textFileOf(files, i) {
+		if (!this.isBook(files)) {
+			return "fulltext.md";
+		}
+		let file = files.structure.files.find(f => f.start <= i && i <= f.end);
+		return file ? "text/" + file.name : null;
+	},
+
+	// The 1-based first and last line of each page in a text file, keyed by 0-based page:
+	// from its "--- page N ---" marker to the last non-blank line before the next one.
+	pageLineRanges(text) {
+		let ranges = {};
+		let open = null;
+		let lastFilled = 0;
+		text.split("\n").forEach((line, k) => {
+			let marker = /^--- page (\d+)\b.* ---$/.exec(line);
+			if (marker) {
+				if (open) {
+					open.last = lastFilled;
+				}
+				open = { first: k + 1, last: k + 1 };
+				ranges[Number(marker[1]) - 1] = open;
+			}
+			if (line.trim()) {
+				lastFilled = k + 1;
+			}
+		});
+		if (open) {
+			open.last = lastFilled;
+		}
+		return ranges;
+	},
+
+	// The 1-based line of `text` where `quote` starts, looked for between lines `first` and
+	// `last`, or null. Its first words are matched across the line breaks the file keeps;
+	// eight words first, then four, since a word the selection and the extraction split
+	// differently ends a longer match.
+	quoteStartLine(text, quote, first, last) {
+		let lines = text.split("\n");
+		let block = lines.slice(first - 1, last).join("\n");
+		let words = String(quote).trim().split(/\s+/).filter(Boolean);
+		// Two words recur on any page; three or more place the passage.
+		if (words.length < 3) {
+			return null;
+		}
+		for (let count of [8, 4]) {
+			let pattern = words.slice(0, count).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
+			let match = new RegExp(pattern).exec(block);
+			if (match) {
+				return first + block.slice(0, match.index).split("\n").length - 1;
+			}
+		}
+		return null;
+	},
+
+	// Where the 0-based `pages` sit in the exported text files and the line the quoted
+	// passage starts on, so the agent opens those lines instead of grepping for markers.
+	async locateInText(dir, files, pages) {
+		if (!this.isPaged(files)) {
+			return { textLines: {}, quoteLine: null };
+		}
+		let texts = new Map();
+		let textLines = {};
+		for (let i of pages) {
+			let name = this.textFileOf(files, i);
+			if (!name) {
+				continue;
+			}
+			if (!texts.has(name)) {
+				texts.set(name, await Zotero.File.getContentsAsync(OS.Path.join(dir, ...name.split("/"))));
+			}
+			let range = this.pageLineRanges(texts.get(name))[i];
+			if (range) {
+				textLines[i] = { file: name, first: range.first, last: range.last };
+			}
+		}
+		let quoteLine = null;
+		let at = Number.isInteger(files.selectedPage) && textLines[files.selectedPage];
+		if (at && files.selectionText) {
+			let line = this.quoteStartLine(texts.get(at.file), files.selectionText, at.first, at.last);
+			quoteLine = line ? { file: at.file, line } : null;
+		}
+		return { textLines, quoteLine };
 	},
 
 	coverageText(c) {

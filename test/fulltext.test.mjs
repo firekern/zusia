@@ -279,7 +279,7 @@ test("ask: the paper's text reaches Claude through fulltext.md, with the page on
 	assert.match(files.get("/d/fulltext.md"), /--- page 18 ---\nPage 18 text/, "the open PDF's text is written for the CLI");
 	const args = plugin.claudeArgs(store.requests[0]);
 	const message = plugin.questionPrompt(store.requests[0]);
-	assert.match(message, /\[Context for this question: fulltext\.md holds the whole text \(30 pages\); the user is viewing PDF page 18\.\]/);
+	assert.match(message, /\[Context for this question: fulltext\.md holds the whole text \(30 pages\); the user is viewing PDF page 18, lines 54–55 of fulltext\.md\.\]/);
 	assert.equal(args[args.indexOf("--tools") + 1], "Read,Grep,Glob");
 	assert.equal(args[args.indexOf("--append-system-prompt-file") + 1], "/d/system.md");
 	assert.match(plugin.systemPrompt(), /fulltext\.md: the paper's full text/);

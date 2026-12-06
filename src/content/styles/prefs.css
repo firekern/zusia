@@ -18,7 +18,7 @@
 	max-width: 680px;
 	padding-bottom: 12px;
 	color: var(--zs-text);
-	font-size: 13px;
+	font-size: var(--zotero-font-size, 13px);
 	user-select: text;
 }
 @media (prefers-color-scheme: dark) {

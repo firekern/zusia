@@ -155,7 +155,8 @@
 	font-family: "Claude Sidebar Latin Modern Math", "Latin Modern Math", "STIX Two Math", "DejaVu Math TeX Gyre", math;
 	font-size: 1.18em;
 }
-.zs-math { white-space: nowrap; }
+.zs-math,
+.zs-nowrap { white-space: nowrap; }
 .zs-math code { background: none; padding: 0; }
 .zs-math-block {
 	position: relative;
@@ -203,7 +204,7 @@
 	padding: 1px 6px !important;
 	border: 1px solid var(--zs-line) !important;
 	border-radius: 5px;
-	font-size: 10.5px !important;
+	font-size: 0.8em !important;
 	color: var(--zs-muted) !important;
 	background: var(--zs-overlay);
 	opacity: 0;
@@ -273,6 +274,11 @@ p > .zs-qed {
 	line-height: inherit;
 }
 /* After a display equation: up on the equation's own line, at the margin. */
+/* Room at the margin for the ∎ pulled up beside it, which a wide equation (or a large
+   Zotero font) otherwise runs into. */
+.zs-math-block.zs-qed-room {
+	padding-inline-end: 1.6em;
+}
 .zs-qed-here {
 	margin-top: calc(-10px - 1.4em);
 	padding-bottom: 0.4em;

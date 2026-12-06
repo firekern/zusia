@@ -76,7 +76,7 @@
 
 <p align="center"><a href="docs/videos/zusia-acp-derive.mp4">▶ Watch in full quality (MP4)</a></p>
 
-> **Keep it.** Every drawing has a save button: PNG, SVG, or **Add to a note**, which files it as a Zotero note under the paper.
+> **Keep it.** Click a drawing to see it over the whole window. Every drawing has a save button: PNG, SVG, or **Add to a note**, which files it as a Zotero note under the paper.
 
 <p align="center"><img src="docs/videos/zusia-note.gif" alt="Under the softmax drawing in the answer, open the save menu, choose Add to a note, and see the note with the drawing appear under Attention Is All You Need in the library" width="100%"></p>
 
