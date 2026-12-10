@@ -252,6 +252,36 @@
 .zs-controls .zs-effort-btn {
 	flex: none;
 }
+/* The folder's name truncates, first of all the names, and lights up while a project is on.
+   The cap is on the name, not the button: a capped button would still shrink from its full width. */
+.zs-controls .zs-project-btn {
+	flex-shrink: 20;
+	min-width: 24px;
+}
+.zs-controls .zs-project-btn .zs-label {
+	max-width: 82px;
+}
+.zs-controls .zs-project-btn[aria-pressed="true"] {
+	color: var(--zs-accent-ink) !important;
+}
+/* Which project answers is shown even where buttons are icons only. */
+.zs-root[data-labels="icons"] .zs-controls .zs-project-btn[aria-pressed="true"] {
+	gap: 4px;
+}
+.zs-root[data-labels="icons"] .zs-controls .zs-project-btn[aria-pressed="true"] .zs-label {
+	display: inline;
+}
+@container zs-controls (max-width: 300px) {
+	.zs-root[data-labels="icons"] .zs-controls .zs-project-btn[aria-pressed="true"] .zs-label {
+		display: none;
+	}
+}
+/* Where the project's name shows, it gives way before the model's: even a pixel cuts "Claude". */
+@container zs-controls (min-width: 301px) {
+	.zs-controls .zs-project-btn[aria-pressed="true"] ~ .zs-model-btn {
+		flex-shrink: 0;
+	}
+}
 /* Drawing / LaTeX toggles: ghost buttons that light up in the accent colour when on. */
 .zs-controls {
 	container: zs-controls / inline-size;

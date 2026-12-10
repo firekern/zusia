@@ -258,6 +258,22 @@ async function testSidebar(win, CS) {
 	await waitFor(async () => (await CS.loadHistory(dir)).length === 4, 5000, "restored chat");
 	check("reopening a chat restores it and removes it from history",
 		(await CS.listArchives(dir)).length === 0 && root.querySelectorAll(".zs-turn").length === 2);
+
+	// A project folder: its own chat about the paper, and the button that names it.
+	let projectDir = PathUtils.join(Zotero.DataDirectory.dir, "my-thesis");
+	await IOUtils.makeDirectory(projectDir, { ignoreExisting: true });
+	let projectView = CS._views.get(root);
+	let beforeProject = JSON.stringify(await CS.loadHistory(dir));
+	await CS.switchProject(projectView, projectDir);
+	let projectButton = root.querySelector(".zs-project-btn");
+	check("project: the button names the folder, and the chat there starts empty",
+		projectButton.textContent.includes("my-thesis") && (await CS.loadHistory(dir)).length === 0 && !!root.querySelector(".zs-empty"),
+		projectButton.textContent);
+	check("project: the composer still fits the pane", root.querySelector(".zs-send").getBoundingClientRect().right <= visibleRight() + 1);
+	check("project: the chat put away for No project is not among the past chats", (await CS.listArchives(dir)).length === 0);
+	await CS.switchProject(projectView, "");
+	check("project: leaving it brings the paper's own chat back", JSON.stringify(await CS.loadHistory(dir)) === beforeProject
+		&& (await CS.listArchives(dir)).length === 0);
 	log.style.maxHeight = "none";
 
 	// Notes: save the first answer and check the stored HTML.

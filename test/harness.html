@@ -31,7 +31,7 @@
 <script src="../src/content/lib/katex.min.js"></script>
 <script src="fixtures.generated.js"></script>
 <script>
-	var ChromeUtils = { importESModule: () => ({ OS: { Path: { join: (...p) => p.join("/") } }, Subprocess: {} }) };
+	var ChromeUtils = { importESModule: () => ({ OS: { Path: { basename: p => p.replace(/^.*[\\/]/, ""), join: (...p) => p.join("/") } }, Subprocess: {} }) };
 	var prefs = {};
 	var Zotero = {
 		debug: m => console.log(m),
@@ -113,7 +113,13 @@
 			send() {},
 		};
 		if (!params.get("dock")) root.querySelector(".zs-log").style.maxHeight = "none";
+		// &project=1 answers in a project folder.
+		if (params.get("project")) {
+			view.project = "/home/u/Documents/thesis-plasticity";
+			prefs["extensions.zusia.recentProjects"] = JSON.stringify([view.project, "/home/u/Documents/lab-notes"]);
+		}
 		CS._views.set(root, view);
+		CS.renderProject(root);
 		// &reading=1 adds where you are in the paper, as the reader reports it.
 		const info = Object.assign({ label: "Dohare et al., 2024", title: "Loss of plasticity in deep continual learning" },
 			params.get("reading") ? { reading: "§3 · p. 12 · 4/9 read", readFraction: 0.42 } : {});
@@ -227,6 +233,7 @@
 			const openAfterLayout = (selector) => view.root.querySelector(selector).click();
 			if (scenario === "menu-model") openAfterLayout(".zs-model-btn");
 			if (scenario === "menu-effort") openAfterLayout(".zs-effort-btn");
+			if (scenario === "menu-project") openAfterLayout(".zs-project-btn");
 			if (scenario === "menu-more") openAfterLayout(".zs-turn.zs-last .zs-more");
 			if (scenario === "menu-history") {
 				CS.listArchives = () => ({

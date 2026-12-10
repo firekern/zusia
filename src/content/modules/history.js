@@ -28,8 +28,11 @@ Object.assign(Zusia, {
 				names.push(entry.name);
 			});
 		}
+		// A chat put away for another project comes back with that project, not from here:
+		// restored here, it would move into the project shown.
+		let parked = new Set(Object.values((await this.loadProjectState(dir)).chats));
 		let archives = [];
-		for (let name of names.filter(n => /^chat-.+\.json$/.test(n))) {
+		for (let name of names.filter(n => /^chat-.+\.json$/.test(n) && !parked.has(n))) {
 			let path = OS.Path.join(dir, name);
 			try {
 				let history = JSON.parse(await Zotero.File.getContentsAsync(path));

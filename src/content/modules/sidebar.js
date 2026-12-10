@@ -134,6 +134,7 @@ Object.assign(Zusia, {
 		modelButton.title = "Assistant and model";
 		let effortButton = this.ghostButton(doc, "zs-effort-btn", "effort", "", () => this.openEffortMenu(root, effortButton), { chevron: true });
 		effortButton.title = "Reasoning effort";
+		let projectButton = this.ghostButton(doc, "zs-project-btn", "project", "Project", () => this.openProjectMenu(root, projectButton), { chevron: true });
 		let send = this.iconButton(doc, "zs-send", "Send (" + this.sendKeyLabel() + ")", "send", () => this.sendOrStop(root));
 		send.className = "zs-send";
 		send.disabled = true;
@@ -146,7 +147,7 @@ Object.assign(Zusia, {
 			button.title = mode.title + " (" + this.shortcutLabel(mode.key) + ")";
 			return button;
 		});
-		controls.append(attachButton, ...modeButtons, modelButton, effortButton, this.el(doc, "span", "zs-spacer"), send);
+		controls.append(attachButton, projectButton, ...modeButtons, modelButton, effortButton, this.el(doc, "span", "zs-spacer"), send);
 
 		let context = this.el(doc, "div", "zs-context");
 		context.hidden = true;
@@ -204,6 +205,7 @@ Object.assign(Zusia, {
 			effortButton.setLabel(choice?.label || "Provider default");
 			effortButton.hidden = this.isAPIBackend(backend) && !this.getAPIConfig(backend).reasoning;
 		}
+		this.renderProject(root);
 		let shown = this.getModeButtons();
 		for (let button of root.querySelectorAll(".zs-mode")) {
 			let id = button.dataset.mode;

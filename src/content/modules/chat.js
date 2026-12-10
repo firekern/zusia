@@ -435,6 +435,7 @@ Object.assign(Zusia, {
 		view.send = (text, images) => this.sendText(view, text, images);
 
 		let history = await this.loadHistory(ctx.dir);
+		view.project = await this.loadProject(ctx.dir);
 		if (!logEl.isConnected) {
 			return;
 		}
@@ -452,6 +453,7 @@ Object.assign(Zusia, {
 		view.info = info;
 		this.renderPaperChip(root, info);
 		this.renderPaperTitle(root, info);
+		this.renderProject(root);
 		this.renderAttachments(view);
 		this.renderMessages(view, history);
 		this.applyJump(view);

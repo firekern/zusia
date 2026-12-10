@@ -185,7 +185,8 @@ Object.assign(Zusia, {
 			// An edited prompt, style or language starts a new session and the chat so far is
 			// replayed into it: Codex and Antigravity never see the edit otherwise, and a resumed
 			// Claude chat keeps answering in the old voice although it gets the new prompt.
-			let promptHash = this.promptHash(backend);
+			let project = backend === "claude" ? await this.loadProject(ctx.dir) : "";
+			let promptHash = this.promptHash(backend, { project, dir: ctx.dir });
 			if (session && (session.prompt !== this.PROMPT_VERSION || session.promptHash !== promptHash)) {
 				session = null;
 			}
@@ -201,7 +202,7 @@ Object.assign(Zusia, {
 				return { error: label + " cannot see images from the sidebar. Switch to an assistant that accepts images, or remove the attachment and ask again." };
 			}
 			let request = {
-				ctx, files, history, session, images,
+				ctx, files, history, session, images, project,
 				apiConfig: pending.apiConfig,
 				question: (question || "Look at the attached image.") + this.imageNote(backend, images) +
 					this.modeInstructions(pending.modes),
@@ -271,7 +272,7 @@ Object.assign(Zusia, {
 						attachmentID: pending.selection.attachmentID || null,
 						question,
 						prompt: request.question,
-						instructions: this.sentInstructions(backend, sent.session),
+						instructions: this.sentInstructions(backend, sent.session, { project, dir: ctx.dir }),
 						answer: result.text,
 						stopped: !!result.stopped,
 						backend,

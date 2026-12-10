@@ -184,17 +184,27 @@ Object.assign(Zusia, {
 	// chosen in the composer. Kept separate so tests can check them.
 	// "-p" with no positional prompt reads the prompt from stdin; given both, Claude
 	// would send them joined.
-	claudeArgs({ ctx, session, model, effort }) {
+	// In a project Claude also gets the paper's folder and the Skill tool, for the project's own
+	// skills. Skills add no other tool: --tools still names everything there is. Its settings are
+	// loaded for its CLAUDE.md and skills only: no hook runs, and no tool is approved up front, so
+	// Claude reads only in its working folders, the project's and the paper's, whatever the
+	// project's own permission rules say.
+	claudeArgs({ ctx, session, model, effort, project }) {
+		let tools = "Read,Grep,Glob" + (project ? ",Skill" : "");
 		let args = [
 			"-p",
 			"--output-format", "stream-json",
 			"--verbose",
 			"--include-partial-messages",
-			"--tools", "Read,Grep,Glob",
-			"--allowedTools", "Read,Grep,Glob",
+			"--tools", tools,
+			...(project ? [] : ["--allowedTools", tools]),
 			"--strict-mcp-config",
 			"--append-system-prompt-file", this.claudeSystemPromptPath(ctx),
 		];
+		if (project) {
+			args.push("--add-dir", ctx.dir);
+			args.push("--settings", JSON.stringify({ disableAllHooks: true }));
+		}
 		if (model) {
 			args.push("--model", model);
 		}
@@ -205,7 +215,8 @@ Object.assign(Zusia, {
 		// instructions (artifacts, diagrams, output styles) do not fit a sidebar.
 		// One "--flag=" argument, never "--flag" "": Windows drops an empty argument (#1).
 		if (!this.getPref("useClaudeUserSettings")) {
-			args.push("--setting-sources=");
+			// A project's own CLAUDE.md, skills and settings are what it was chosen for.
+			args.push("--setting-sources=" + (project ? "project,local" : ""));
 		}
 		if (session) {
 			args.push("--resume", session.id);
@@ -258,7 +269,10 @@ Object.assign(Zusia, {
 	},
 
 	async runClaude(request) {
-		let { ctx, onProgress, onSpawn } = request;
+		let { ctx, onProgress, onSpawn, project } = request;
+		if (project && !(await OS.File.exists(project))) {
+			return { text: "", error: "The project folder " + project + " was not found. Choose another one, or No project, under the message box." };
+		}
 		let command = await this.findBinary("claude");
 		let args = this.claudeArgs(request);
 
@@ -316,8 +330,8 @@ Object.assign(Zusia, {
 		};
 
 		// Rewritten on every run so an edited system prompt reaches the next new session.
-		await Zotero.File.putContentsAsync(this.claudeSystemPromptPath(ctx), this.systemPrompt());
-		let { stdout, stderr, exitCode } = await this.runProcess(command, args, ctx.dir, onEvent, onSpawn,
+		await Zotero.File.putContentsAsync(this.claudeSystemPromptPath(ctx), this.systemPrompt({ project, dir: ctx.dir }));
+		let { stdout, stderr, exitCode } = await this.runProcess(command, args, project || ctx.dir, onEvent, onSpawn,
 			this.questionPrompt(request));
 		if (exitCode !== 0) {
 			return {

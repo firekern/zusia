@@ -262,7 +262,8 @@
 .zs-root[data-layout="minimal"] .zs-controls .zs-mode[aria-pressed="true"] {
 	box-shadow: none;
 }
-.zs-root[data-layout="minimal"] .zs-composer:not(:hover):not(:focus-within) .zs-controls > .zs-mode[aria-pressed="true"] {
+/* What is on stays lit while the rest is quiet: a mode, and the project that answers. */
+.zs-root[data-layout="minimal"] .zs-composer:not(:hover):not(:focus-within) .zs-controls > :is(.zs-mode, .zs-project-btn)[aria-pressed="true"] {
 	color: var(--zs-accent-ink) !important;
 }
 

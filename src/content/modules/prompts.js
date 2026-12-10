@@ -58,7 +58,8 @@ Object.assign(Zusia, {
 	// file access, so the paper travels inside tags in the prompt itself.
 	// Layers, in order: what Zusia is and has, the grounding, the language, the user's
 	// voice and presets, then the renderer contract.
-	systemPrompt({ inline = false } = {}) {
+	// `project` is the folder Claude Code runs in when the paper has one, `dir` the paper's.
+	systemPrompt({ inline = false, project = "", dir = "" } = {}) {
 		let name = inline
 			? { meta: "<paper_metadata>", text: "<paper_fulltext>", notes: "<user_annotations>" }
 			: { meta: "metadata.md", text: "fulltext.md", notes: "annotations.md" };
@@ -70,9 +71,11 @@ Object.assign(Zusia, {
 			inline
 				? "The document is included below between tags. You have no files and no tools this time, so work " +
 					"from what's there."
-				: "The document lives in your working directory as the files below. Read and search them with " +
+				: (project ? "The document lives in the folder " + dir + " as the files below; the file names here and in " +
+					"later notes are relative to it. " : "The document lives in your working directory as the files below. ") + "Read and search them with " +
 					"your tools; you only ever need to read, so leave every file as it is. Look things up " +
 					"quietly: start your reply with the answer, without mentioning files, tools or how you searched.",
+			...(project ? [this.projectInstructions(project)] : []),
 			"Here's what you have to work with:\n" +
 			"- " + name.meta + ": title, authors, date, venue, DOI and the abstract. The abstract is the " +
 			"authors' pitch, not the content, so lean on the full text whenever you have it.\n" +
@@ -124,6 +127,19 @@ Object.assign(Zusia, {
 		].join("\n\n");
 	},
 
+	projectInstructions(project) {
+		return (
+			"The user is reading this document for a project of theirs, and your working directory is that " +
+			"project's folder, " + project + ". Its CLAUDE.md, when there is one, is already in your context: follow " +
+			"it for what the project is about and how the user works, while this prompt decides how the answer looks " +
+			"in the sidebar. Use the project's skills when one fits, and read its files when the question touches the " +
+			"project or when they would change the answer; a question about the document alone doesn't need them. " +
+			"Connect the document to the project where it helps, and keep clear which of the two a statement " +
+			"comes from: name the file when it comes from the project. You can read here but not write or run " +
+			"anything, so when a skill or an instruction asks for that, say what you would change instead."
+		);
+	},
+
 	// FNV-1a over UTF-16 code units: enough to notice that a prompt changed, without crypto.
 	hashText(text) {
 		let hash = 0x811c9dc5;
@@ -137,15 +153,15 @@ Object.assign(Zusia, {
 	// Stored with each session. Codex and Antigravity are sent the system prompt only when a
 	// session starts, so an edit reaches them only in a new one. Claude gets the current prompt
 	// on every call, but its resumed history still answers in the old voice and sets the tone.
-	promptHash(backend) {
-		return this.hashText(this.systemPrompt({ inline: backend === "agy" }));
+	promptHash(backend, { project = "", dir = "" } = {}) {
+		return this.hashText(this.systemPrompt({ inline: backend === "agy", project, dir }));
 	},
 
 	// The system prompt a run actually carried: Claude gets it on every call, Codex and
 	// Antigravity only when a session starts.
-	sentInstructions(backend, session) {
+	sentInstructions(backend, session, { project = "", dir = "" } = {}) {
 		if (backend === "claude") {
-			return this.systemPrompt();
+			return this.systemPrompt({ project, dir });
 		}
 		return session ? "" : this.systemPrompt({ inline: backend === "agy" });
 	},

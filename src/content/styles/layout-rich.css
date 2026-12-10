@@ -286,6 +286,10 @@
 	.zs-root[data-layout="rich"]:not([data-labels="icons"]) .zs-controls > :is(.zs-model-btn, .zs-effort-btn, .zs-spacer, .zs-send) {
 		order: 2;
 	}
+	/* The project is named in its tooltip, so the tools keep to one row. */
+	.zs-root[data-layout="rich"] .zs-controls .zs-project-btn .zs-label {
+		display: none;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {

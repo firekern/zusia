@@ -8,7 +8,7 @@ Zusia = {
 	// members to Zusia, so a file missing here never runs.
 	MODULES: [
 		"settings", "window", "dom", "sidebar", "attachments", "chat", "history", "reader",
-		"theorems", "clarifications", "memory-sheet", "wizard", "search", "ask", "prefs-pane",
+		"theorems", "clarifications", "project", "memory-sheet", "wizard", "search", "ask", "prefs-pane",
 		"notes", "markdown", "drawings", "math", "context", "reading", "progress", "memory",
 		"jobs", "consolidation", "binaries", "prompts", "acp-connection", "acp", "acp-agents", "backends", "api", "api-connections", "api-state", "api-diagnostics", "api-budget", "api-ui", "api-profiles", "api-ollama", "api-prefs", "dock", "layouts",
 	],
@@ -345,6 +345,7 @@ Zusia = {
 		toneFriendly: "smiley.svg",
 		toneNeutral: "chat-circle.svg",
 		toneFormal: "briefcase.svg",
+		project: "briefcase.svg",
 		wave: "hand-waving.svg",
 		rocket: "rocket-launch.svg",
 		palette: "palette.svg",

@@ -25,6 +25,8 @@ if [ ${#SCENARIOS[@]} -eq 0 ]; then
 		"menu-effort&fixture=markdown.md&zoom=2&model=opus&effort=high"
 		"menu-more&fixture=markdown.md&zoom=2"
 		"menu-history&fixture=markdown.md&zoom=2"
+		"menu-project&project=1&fixture=markdown.md&zoom=2"
+		"chat&project=1&fixture=markdown.md&zoom=2&width=280"
 		"prefs&width=660&zoom=1.4"
 	)
 fi
