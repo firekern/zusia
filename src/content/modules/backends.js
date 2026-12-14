@@ -206,8 +206,10 @@ Object.assign(Zusia, {
 			"--output-format", "stream-json",
 			"--verbose",
 			"--include-partial-messages",
+			// No --allowedTools: it approved these tools on any path, and a PDF could ask for
+			// ~/.ssh. Unapproved, Claude Code reads inside the paper's folder (the working one)
+			// and, in -p, refuses anything that would need a prompt.
 			"--tools", "Read,Grep,Glob",
-			"--allowedTools", "Read,Grep,Glob",
 			"--strict-mcp-config",
 			"--append-system-prompt-file", this.claudeSystemPromptPath(ctx),
 		];
