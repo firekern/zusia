@@ -16,6 +16,16 @@ test("claude: model and effort flags only when chosen", () => {
 	assert.ok(args.includes("--setting-sources="), "no setting sources, as a single argument");
 });
 
+// --allowedTools approved Read, Grep and Glob on any path, so text planted in a PDF could have
+// Claude quote ~/.ssh in the sidebar. Without it Claude Code reads only inside its working
+// folder, the paper's, and refuses the rest in -p, where nothing can prompt.
+test("claude: reads are not approved outside the paper's folder", () => {
+	for (const args of [plugin.claudeArgs(base), plugin.claudeArgs({ ...base, session: { id: "s1", seen: 0 } })]) {
+		assert.ok(!args.includes("--allowedTools"), "--allowedTools in: " + args.join(" | "));
+		assert.equal(valueAfter(args, "--tools"), "Read,Grep,Glob");
+	}
+});
+
 // Windows joins argv into one command line and Mozilla's quoting leaves "" bare,
 // so an empty argument vanishes and the next flag is read as its value (issue #1).
 test("no backend passes an empty argument", () => {
