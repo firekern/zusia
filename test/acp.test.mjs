@@ -491,10 +491,14 @@ function configConnection(reply = params => ({ configOptions: null, params })) {
 }
 
 test("acp: the effort goes to the agent's thought_level option, or to one with the id effort", async () => {
-	const reasoning = { id: "reasoning", name: "Reasoning", category: "thought_level", type: "select", options: [{ value: "low", name: "Low" }, { value: "high", name: "High" }] };
+	const reasoning = { id: "reasoning", name: "Reasoning", category: "thought_level", type: "select", options: [{ value: "low", name: "Low" }, { value: "high", name: "High" }, { value: "xhigh", name: "Extra" }] };
 	let connection = configConnection();
 	assert.equal(await plugin.applyAcpOptions(connection, "s", [reasoning], "", "high", "Agent"), null);
 	assert.deepEqual(plain(connection.sent), [["session/set_config_option", { sessionId: "s", configId: "reasoning", value: "high" }]]);
+
+	connection = configConnection();
+	assert.equal(await plugin.applyAcpOptions(connection, "s", [reasoning], "", "xhigh", "Agent"), null);
+	assert.deepEqual(plain(connection.sent), [["session/set_config_option", { sessionId: "s", configId: "reasoning", value: "xhigh" }]]);
 
 	connection = configConnection();
 	await plugin.applyAcpOptions(connection, "s", [{ id: "effort", name: "Effort", options: [{ value: "low", name: "Low" }] }], "", "low", "Agent");
