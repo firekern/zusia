@@ -182,7 +182,10 @@ async function testSidebar(win, CS) {
 	let antigravity = [...root.querySelectorAll(".zs-menu-section")].find(n => n.textContent.includes("Google Antigravity"));
 	antigravity.click();
 	// A folded section lists nothing, so the first `agy models` run starts only here.
-	await waitFor(() => [...root.querySelectorAll(".zs-menu-item")].some(i => i.textContent.includes("Gemini")), 30000, "Antigravity models after expanding");
+	// Under Wine no child process starts, so the wait runs out: the check below then
+	// fails by name, which windows/run.sh knows cannot pass there.
+	await waitFor(() => [...root.querySelectorAll(".zs-menu-item")].some(i => i.textContent.includes("Gemini")), 30000, "Antigravity models after expanding")
+		.catch(() => null);
 	let menuRect = root.querySelector(".zs-menu").getBoundingClientRect();
 	let paneRect0 = win.document.getElementById("zotero-item-pane").getBoundingClientRect();
 	check("model menu fits in the pane", menuRect.left >= paneRect0.left - 1 && menuRect.right <= visibleRight() + 1 && menuRect.height > 100,
