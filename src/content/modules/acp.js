@@ -115,11 +115,21 @@ Object.assign(Zusia, {
 			.filter(o => o && o.value !== undefined);
 	},
 
-	acpModelChoices(configOptions) {
+	acpModelChoices(configOptions, modelState) {
 		let option = this.acpConfigOption(configOptions, "model");
-		return option
-			? this.acpSelectValues(option).map(o => ({ id: o.value, label: o.name || o.value, desc: o.description || "" }))
-			: [];
+		if (option) {
+			return this.acpSelectValues(option).map(o => ({ id: o.value, label: o.name || o.value, desc: o.description || "" }));
+		}
+		// Older agents return a SessionModelState instead of a model config option.
+		let available = modelState?.availableModels;
+		let choices = (Array.isArray(available) ? available : [])
+			.filter(m => typeof m?.modelId === "string" && m.modelId)
+			.map(m => ({ id: m.modelId, label: m.name || m.modelId, desc: m.description || "" }));
+		let current = modelState?.currentModelId;
+		if (typeof current === "string" && current && !choices.some(m => m.id === current)) {
+			choices.push({ id: current, label: current, desc: "" });
+		}
+		return choices;
 	},
 
 	acpArgs(backend) {
@@ -197,7 +207,7 @@ Object.assign(Zusia, {
 			try {
 				let opened = await this.withAcpConnection(backend, this.getDataDir(), { timeoutMs: this.ACP_MODELS_TIMEOUT_MS }, connection =>
 					connection.request("session/new", { cwd: this.getDataDir(), mcpServers: [] }));
-				this.rememberAcpConfig(backend, opened.configOptions);
+				this.rememberAcpConfig(backend, opened.configOptions, opened.models);
 				// Listed, even when the agent offers no choice of model.
 				entry.models = entry.models || [];
 			}
@@ -278,12 +288,11 @@ Object.assign(Zusia, {
 					return { text: "", error: label + " does not accept images. Remove the attachment or switch assistant." };
 				}
 
-				let configOptions = null;
+				let opened;
 				if (session && resumable) {
 					try {
-						let loaded = await connection.request("session/load", { sessionId: session.id, cwd, mcpServers: [] });
+						opened = await connection.request("session/load", { sessionId: session.id, cwd, mcpServers: [] });
 						sessionId = session.id;
-						configOptions = loaded.configOptions || null;
 						resumed = true;
 						this.log("acp: session " + sessionId + " resumed");
 					}
@@ -297,7 +306,6 @@ Object.assign(Zusia, {
 					}
 				}
 				if (!sessionId) {
-					let opened;
 					try {
 						opened = await connection.request("session/new", { cwd, mcpServers: [] });
 					}
@@ -305,11 +313,11 @@ Object.assign(Zusia, {
 						return { text: "", error: this.acpSignInHelp(label, e.message) || e.message };
 					}
 					sessionId = opened.sessionId;
-					configOptions = opened.configOptions || null;
 				}
 
-				this.rememberAcpConfig(backend, configOptions);
-				let refused = await this.applyAcpOptions(connection, sessionId, configOptions, model, effort, label);
+				let { configOptions, models } = opened;
+				this.rememberAcpConfig(backend, configOptions, models);
+				let refused = await this.applyAcpOptions(connection, sessionId, configOptions, model, effort, label, models);
 				if (refused) {
 					return { text: "", error: refused, ...kept() };
 				}
@@ -433,22 +441,29 @@ Object.assign(Zusia, {
 		throw error;
 	},
 
-	async applyAcpOptions(connection, sessionId, configOptions, model, effort, label) {
+	async applyAcpOptions(connection, sessionId, configOptions, model, effort, label, modelState) {
 		let current = configOptions;
 		let set = async (which, value, required) => {
 			if (!value) {
 				return null;
 			}
 			let option = this.acpConfigOption(current, which);
-			if (!option) {
+			let legacy = !option && which === "model" && modelState;
+			if ((!option && !legacy) || (legacy && value === legacy.currentModelId)) {
 				return null;
 			}
-			if (!this.acpSelectValues(option).some(o => o.value === value)) {
-				return required ? label + " does not offer " + (option.name || which) + " “" + value + "”." : null;
+			let offered = legacy
+				? this.acpModelChoices(null, legacy).some(m => m.id === value)
+				: this.acpSelectValues(option).some(o => o.value === value);
+			if (!offered) {
+				let name = legacy ? "Model" : option.name || which;
+				return required ? label + " does not offer " + name + " “" + value + "”." : null;
 			}
 			let result;
 			try {
-				result = await connection.request("session/set_config_option", { sessionId, configId: option.id, value });
+				result = legacy
+					? await connection.request("session/set_model", { sessionId, modelId: value })
+					: await connection.request("session/set_config_option", { sessionId, configId: option.id, value });
 			}
 			catch (e) {
 				return required ? label + " could not use " + value + ": " + e.message : null;
@@ -469,13 +484,13 @@ Object.assign(Zusia, {
 		return label + " is not signed in. Sign in with its own CLI in a terminal, then ask again.";
 	},
 
-	rememberAcpConfig(backend, configOptions) {
+	rememberAcpConfig(backend, configOptions, modelState) {
 		// An agent removed while it answered leaves no list behind for a later one of its id.
 		if (!this.BACKENDS[backend]) {
 			return;
 		}
 		let entry = this.acpModelEntry(backend);
-		let models = this.acpModelChoices(configOptions);
+		let models = this.acpModelChoices(configOptions, modelState);
 		// A session/load may come back without options; that keeps the list it had.
 		if (models.length) {
 			entry.models = models;
