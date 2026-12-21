@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.1
+
+- 🔌 **Older ACP agents list their models.** An agent that sends its model list in the older ACP format, such as Gemini CLI 0.70, showed only *Default* in the model menu. Its models are listed now, and the one you pick is set before the question is sent, in a resumed session too. If the agent refuses that model, the question is not sent and the message says why. By @holamochi (#11).
+- 🧠 **Extra high effort for ACP agents.** *Extra high* is in the effort menu of ACP agents, and is passed on when the agent offers it. By @achcyano (#10).
+
 ## 1.9.0
 
 - 🔍 **Zusia follows Zotero's text size.** **View → Font Size** (⌘+ and ⌘−, Ctrl on Windows and Linux) now grows and shrinks the chat, its maths and its drawings with the rest of Zotero; before, Zusia stayed at 13px whatever Zotero showed. *Settings → Appearance → Size* is now a step around Zotero's size, and wide formulas are fitted again when the size changes. The Settings pane follows the same size.
