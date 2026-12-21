@@ -28,7 +28,7 @@ test("adding an agent registers its backend, writes the pref, sets the icon and 
 		kind: "acp",
 		acpArgs: ["acp"],
 		models: [{ id: "", label: "Default", desc: "The agent's default model" }],
-		efforts: ["", "low", "medium", "high", "max"],
+		efforts: ["", "low", "medium", "high", "xhigh", "max"],
 		images: true,
 	});
 	assert.equal(p.BACKEND_ICONS["acp:opencode"], "code");

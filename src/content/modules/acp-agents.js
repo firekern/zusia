@@ -190,7 +190,7 @@ Object.assign(Zusia, {
 			kind: "acp",
 			acpArgs: config.args,
 			models: [{ id: "", label: "Default", desc: "The agent's default model" }],
-			efforts: ["", "low", "medium", "high", "max"],
+			efforts: ["", "low", "medium", "high", "xhigh", "max"],
 			images: true,
 		};
 		this.BACKEND_ICONS[key] = "code";

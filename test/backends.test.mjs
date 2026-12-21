@@ -68,7 +68,7 @@ test("every backend offers only efforts its CLI accepts", () => {
 	assert.deepEqual([...plugin.BACKENDS.claude.efforts], ["", "low", "medium", "high", "xhigh", "max"]);
 	assert.deepEqual([...plugin.BACKENDS.codex.efforts], ["", "low", "medium", "high", "xhigh"]);
 	assert.deepEqual([...plugin.BACKENDS.agy.efforts], ["", "low", "medium", "high"]);
-	assert.deepEqual([...plugin.BACKENDS["acp:commandcode"].efforts], ["", "low", "medium", "high", "max"]);
+	assert.deepEqual([...plugin.BACKENDS["acp:commandcode"].efforts], ["", "low", "medium", "high", "xhigh", "max"]);
 	for (const backend of Object.values(plugin.BACKENDS)) {
 		for (const effort of backend.efforts) {
 			assert.ok(plugin.EFFORTS[effort], "label for " + effort);
