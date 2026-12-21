@@ -641,7 +641,9 @@ test("acp: the chosen model and effort are set before the prompt, and a model th
 		{ id: "model", name: "Model", category: "model", type: "select", currentValue: "fast", options: [{ value: "fast", name: "Fast" }, { value: "best", name: "Best" }] },
 		{ id: "reasoning", name: "Reasoning", category: "thought_level", type: "select", currentValue: "low", options: [{ value: "low" }, { value: "high" }] },
 	];
-	const willing = fakeAgent({ configOptions });
+	const willing = fakeAgent({ configOptions, on: { "session/new": (m, agent) => agent.reply(m, {
+		sessionId: "s-1", configOptions, models: LEGACY_MODELS,
+	}) } });
 	let { p } = withAgent(willing);
 	assert.equal((await p.runAcp(KEY, { ...question, model: "best", effort: "high" })).text, "It is the FFT.");
 	assert.deepEqual(willing.messages.filter(m => m.method)
@@ -653,6 +655,77 @@ test("acp: the chosen model and effort are set before the prompt, and a model th
 	({ p } = withAgent(refusing));
 	assert.deepEqual(plain(await p.runAcp(KEY, { ...question, model: "huge" })), { text: "", error: "Command Code does not offer Model “huge”." });
 	assert.equal(refusing.sent("session/prompt").length, 0, "nothing is asked with the wrong model");
+});
+
+const LEGACY_MODELS = {
+	currentModelId: "custom-model",
+	availableModels: [{ modelId: "fast", name: "Fast", description: "Lower latency" }],
+};
+
+test("acp: ignore malformed legacy entries and list the current model only once", () => {
+	assert.deepEqual(plain(plugin.acpModelChoices(null, {
+		currentModelId: "fast",
+		availableModels: [null, {}, { modelId: "" }, { modelId: "fast" }],
+	})), [{ id: "fast", label: "fast", desc: "" }]);
+});
+
+function legacyAgent({ on = {}, ...options } = {}) {
+	return fakeAgent({ ...options, on: {
+		"session/new": (m, agent) => agent.reply(m, { sessionId: "s-1", models: LEGACY_MODELS }),
+		"session/set_model": (m, agent) => agent.reply(m, {}),
+		...on,
+	} });
+}
+
+test("acp: the model menu uses the legacy list and includes the agent's unlisted current model", async () => {
+	const env = loadPlugin();
+	const fake = legacyAgent();
+	const { p } = withAgent(fake, env);
+	p.loadAcpModels = env.loadAcpModels;
+	assert.deepEqual(plain(await p.loadAcpModels(KEY)), [
+		{ id: "fast", label: "Fast", desc: "Lower latency" },
+		{ id: "custom-model", label: "custom-model", desc: "" },
+	]);
+	assert.deepEqual(plain(p.getModels(KEY)).map(m => m.id), ["", "fast", "custom-model"]);
+	assert.equal(fake.sent("session/set_model").length, 0, "listing leaves the current model alone");
+});
+
+test("acp: the chosen legacy model is set before the prompt", async () => {
+	const fake = legacyAgent();
+	const { p } = withAgent(fake);
+	assert.equal((await p.runAcp(KEY, { ...question, model: "fast" })).text, "It is the FFT.");
+	assert.deepEqual(fake.messages.map(m => m.method), ["initialize", "session/new", "session/set_model", "session/prompt"]);
+	assert.deepEqual(fake.sent("session/set_model")[0].params, { sessionId: "s-1", modelId: "fast" });
+});
+
+test("acp: a loaded session uses its legacy model list", async () => {
+	const fake = legacyAgent({ capabilities: { loadSession: true }, on: {
+		"session/load": (m, agent) => agent.reply(m, { models: LEGACY_MODELS }),
+	} });
+	const { p } = withAgent(fake);
+	assert.equal((await p.runAcp(KEY, { ...question, session: { id: "s-old" }, model: "fast" })).text, "It is the FFT.");
+	assert.deepEqual(fake.messages.map(m => m.method), ["initialize", "session/load", "session/set_model", "session/prompt"]);
+	assert.deepEqual(fake.sent("session/set_model")[0].params, { sessionId: "s-old", modelId: "fast" });
+});
+
+test("acp: Default and the current legacy model leave the agent's model alone", async () => {
+	for (const model of ["", "custom-model"]) {
+		const fake = legacyAgent();
+		const { p } = withAgent(fake);
+		assert.equal((await p.runAcp(KEY, { ...question, model })).text, "It is the FFT.");
+		assert.deepEqual(fake.messages.map(m => m.method), ["initialize", "session/new", "session/prompt"]);
+	}
+});
+
+test("acp: a missing or refused legacy model stops the question", async () => {
+	const missing = legacyAgent();
+	const refusing = legacyAgent({ on: { "session/set_model": (m, agent) => agent.fail(m, -32602, "model is busy") } });
+	const { p } = withAgent([missing, refusing]);
+	assert.deepEqual(plain(await p.runAcp(KEY, { ...question, model: "huge" })), { text: "", error: "Command Code does not offer Model “huge”." });
+	assert.equal(missing.sent("session/set_model").length, 0);
+	assert.equal(missing.sent("session/prompt").length, 0);
+	assert.deepEqual(plain(await p.runAcp(KEY, { ...question, model: "fast" })), { text: "", error: "Command Code could not use fast: model is busy" });
+	assert.equal(refusing.sent("session/prompt").length, 0);
 });
 
 test("acp: during an answer the agent may read the folder, and nothing else", async () => {
