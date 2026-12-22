@@ -382,6 +382,25 @@ test("an agent that dies is reported alike to a question, a sign-in and a model 
 	assert.equal(p.acpModelEntry(key).error, said);
 });
 
+test("on a fresh profile Zusia's folder is made before an agent is started in it", async () => {
+	const env = fresh();
+	const p = env.plugin;
+	const { key } = p.addAcpAgent(agent());
+	p.loadAcpModels = env.loadAcpModels;
+	p.getDataDir = () => "/data/zusia";
+	p.findBinary = async () => "/opt/opencode";
+	const made = new Set();
+	env.window.Zotero.File.createDirectoryIfMissingAsync = async (path) => { made.add(path); };
+	// As a real program does: exit 127 when its folder is not there.
+	p.spawnAgent = async (command, args, cwd) => (made.has(cwd) ? fakeAgent({ configOptions: MODEL, auth: [{ id: "oauth", name: "Google" }] }).proc : deadAgent(127, ""));
+	assert.deepEqual(plain(await p.loadAcpModels(key)).map(m => m.id), ["fast"]);
+	made.clear();
+	assert.equal((await p.acpAuthenticate(key)).error, undefined);
+	made.clear();
+	assert.equal((await p.runAcp(key, { ...request, ctx: { dir: "/data/zusia/1-ABCD" } })).error, undefined);
+	assert.deepEqual([...made], ["/data/zusia", "/data/zusia/1-ABCD"], "the parent first");
+});
+
 test("a custom agent can name an absolute command", async () => {
 	const files = new Map([["/opt/opencode/bin/opencode", "binary"]]);
 	const { plugin, Subprocess } = loadPlugin({ files });

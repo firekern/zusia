@@ -423,6 +423,39 @@ test("a dock made before Zotero has built its items tree still ends up following
 	plugin.removePlacement();
 });
 
+test("Zotero 11: a window opened on a reader alone follows the library tab opened in it later", async () => {
+	const { plugin, window, state, shown, openReader } = mainWindow();
+	const itemsView = window.ZoteroPane.itemsView;
+	window.ZoteroPane.itemsView = undefined;
+	// No library tab ever comes while the dock waits for one.
+	window.setTimeout = () => 0;
+	plugin.applyPlacement();
+	await openReader("reader-1", pdf(11, paper(1)));
+	assert.equal(state.listeners.size, 0);
+	window.ZoteroPane.itemsView = itemsView;
+	state.tab = "library";
+	for (const observer of state.observers) {
+		observer.notify("select", "tab", ["tab-k3Xq9TzA"]);
+	}
+	assert.equal(state.listeners.size, 1);
+	state.selected = [paper(8)];
+	for (const listener of state.listeners) {
+		listener();
+	}
+	await new Promise(resolve => setTimeout(resolve, 0));
+	assert.equal(shown.at(-1), 8);
+	plugin.removePlacement();
+	assert.equal(state.listeners.size, 0);
+});
+
+test("Zotero 11: a library tab it has not loaded yet is still the library, not a reader", () => {
+	const { plugin, window } = mainWindow();
+	window.Zotero_Tabs = { selectedType: "library-unloaded", selectedIsLibrary: true, selectedID: "tab-k3Xq9TzA" };
+	assert.equal(plugin.inLibrary(window), true);
+	window.Zotero_Tabs = { selectedType: "reader", selectedIsLibrary: false, selectedID: "tab-2" };
+	assert.equal(plugin.inLibrary(window), false);
+});
+
 test("on a Mac, Option+Z typed into a text field stays a character and does not toggle the dock", () => {
 	const { plugin, window, document, dock, prefs } = mainWindow();
 	plugin.applyPlacement();

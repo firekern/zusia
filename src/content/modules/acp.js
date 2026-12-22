@@ -153,11 +153,17 @@ Object.assign(Zusia, {
 		let timedOut = false;
 		try {
 			let command = await this.findBinary(backend);
+			// A program cannot start in a folder that is not there, and on a fresh profile
+			// Settings lists an agent's models before any paper has made Zusia's folder. It
+			// comes first, since Zotero does not create missing parents.
+			for (let folder of new Set([this.getDataDir(), cwd])) {
+				await Zotero.File.createDirectoryIfMissingAsync(folder);
+			}
 			let proc = await this.spawnAgent(command, this.acpArgs(backend), cwd);
 			if (onSpawn) {
 				onSpawn(proc);
 			}
-			connection = this.createAcpConnection(proc, { label, onNotification, onRequest });
+			connection = this.createAcpConnection(proc, { label, cwd, onNotification, onRequest });
 			if (timeoutMs) {
 				// Closing kills the agent and rejects what it still owes, which ends the exchange.
 				Zotero.Promise.delay(timeoutMs).then(() => {

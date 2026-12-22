@@ -61,7 +61,8 @@ Object.assign(Zusia, {
 
 	async apiCredentialLogin(realm) {
 		if (typeof Services === "undefined" || !Services.logins) return null;
-		let logins = await Services.logins.findLogins("chrome://zusia", null, realm);
+		// findLogins() throws from Zotero 11 on; this one is in every Zotero the manifest accepts.
+		let logins = await Services.logins.searchLoginsAsync({ origin: "chrome://zusia", httpRealm: realm });
 		return logins[0] || null;
 	},
 

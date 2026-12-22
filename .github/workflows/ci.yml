@@ -36,14 +36,14 @@ jobs:
           if-no-files-found: error
 
   # The packaged plugin inside a real Zotero, on every major release the manifest
-  # accepts: Zotero 7 is a much older Gecko than 10.
+  # accepts: Zotero 7 is a much older Gecko than 11.
   zotero:
     needs: test-and-build
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        zotero: ["7.0.32", "8.0.4", "9.0.2", "10.0.8"]
+        zotero: ["7.0.32", "8.0.4", "9.0.2", "10.0.8", "11.0"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8

@@ -7,6 +7,7 @@
 # Results: test/integration/out/results.json and zotero-*.png, or $OUT if set
 #   HEADED=1 bash test/integration/run.sh   # macOS, with a window: also the reader checks
 #   XPI=1 bash test/integration/run.sh      # the packaged zusia.xpi, after npm run build
+#   ACP_LIST="Mistral Vibe=vibe-acp" bash test/integration/run.sh   # only lists that agent's models
 #   ACP=1 bash test/integration/run.sh      # also the real Command Code and OpenCode, signed in
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -32,6 +33,7 @@ user_pref("extensions.zotero.dataDir", "$base/data");
 user_pref("extensions.zusia-tester.outDir", "$out");
 user_pref("extensions.zusia-tester.repo", "$repo");
 user_pref("extensions.zusia-tester.live", $([ "${LIVE:-0}" = 1 ] && echo true || echo false));
+user_pref("extensions.zusia-tester.acpList", "${ACP_LIST:-}");
 user_pref("extensions.zusia-tester.acp", $([ "${ACP:-0}" = 1 ] && echo true || echo false));
 user_pref("ui.systemUsesDarkTheme", $([ "${DARK:-0}" = 1 ] && echo 1 || echo 0));
 PREFS

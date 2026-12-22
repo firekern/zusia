@@ -235,8 +235,9 @@ Object.assign(Zusia, {
 			return;
 		}
 		this.setView(doc, "chat");
-		let details = win.Zotero_Tabs?.selectedType === "library"
-			? doc.getElementById("zotero-item-details")
+		// In Zotero 11 the id alone finds the first library tab's pane, whichever is selected.
+		let details = this.inLibrary(win)
+			? win.ZoteroPane.libraryView?.getElement("zotero-item-details") || doc.getElementById("zotero-item-details")
 			: win.ZoteroContextPane?.sidenav?.container;
 		details?.scrollToPane?.(this.paneID, "instant");
 		this.focusVisibleInput(doc);

@@ -17,9 +17,41 @@ async function testAcp(win, CS, realBackgroundCall) {
 			{ agents: CS.acpAgents().map(a => a.name), listed: Object.keys(CS._acpModels) });
 	}
 	await testStubAcpAgent(win, CS);
+	await testListedAcpAgents(CS);
 	if (live) {
 		await testPreconfiguredAcpAgent(win, CS);
 		await testConfiguredAcpAgent(win, CS, realBackgroundCall);
+	}
+}
+
+// Lists an agent's models as Settings does on a new profile, where nothing has made
+// Zusia's folder yet, and says what came of it.
+async function listOnFreshProfile(CS, key) {
+	let getDataDir = CS.getDataDir;
+	let folder = PathUtils.join(Zotero.DataDirectory.dir, "zusia-fresh");
+	await IOUtils.remove(folder, { recursive: true, ignoreAbsent: true });
+	delete CS._acpModels[key];
+	CS.getDataDir = () => folder;
+	try {
+		let models = await CS.loadAcpModels(key);
+		return { models: models.map(m => m.id), error: CS.acpModelEntry(key).error };
+	}
+	finally {
+		CS.getDataDir = getDataDir;
+		delete CS._acpModels[key];
+		await IOUtils.remove(folder, { recursive: true, ignoreAbsent: true });
+	}
+}
+
+// ACP_LIST="Name=command and arguments;…": real agents, started only to list their models.
+async function testListedAcpAgents(CS) {
+	for (let entry of (Zotero.Prefs.get("extensions.zusia-tester.acpList", true) || "").split(";").filter(Boolean)) {
+		let [name, line] = entry.split("=");
+		let [command, ...args] = line.trim().split(/\s+/);
+		let { key } = CS.addAcpAgent({ name: name.trim(), command, args });
+		let listed = await listOnFreshProfile(CS, key);
+		check("ACP list: " + name.trim() + " lists its models on a new profile", !listed.error && listed.models.length > 0, listed);
+		CS.removeAcpAgent(key);
 	}
 }
 
@@ -45,6 +77,13 @@ async function testStubAcpAgent(win, CS) {
 		args: [PathUtils.join(repo, "test", "integration", "assets", "acp-stub.mjs"), recordPath] });
 	let key = added.key;
 	check("ACP stub: added the way Settings adds an agent, it becomes a backend", key === "acp:stub-agent" && !!CS.BACKENDS[key], added);
+
+	let logged = CS._logLines.length;
+	let listedFresh = await listOnFreshProfile(CS, key);
+	check("ACP stub: its models are listed on a new profile, before Zusia's folder exists",
+		!listedFresh.error && listedFresh.models.includes("stub-deep"), listedFresh);
+	let noise = CS._logLines.slice(logged).filter(line => line.includes("ERROR"));
+	check("ACP stub: closing the agent after its list logs no error", !noise.length, noise);
 
 	let root = await showInDock(win, CS, paper);
 	let view = CS._views.get(root);

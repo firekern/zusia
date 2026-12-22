@@ -217,7 +217,7 @@ Object.assign(Zusia, {
 	// pushing them out of the window.
 	dockLimits(win) {
 		let needs = this.ZOTERO_NEEDS.reader;
-		if (win.Zotero_Tabs.selectedType === "library") {
+		if (this.inLibrary(win)) {
 			let fixed = parseFloat(win.document.documentElement.style.getPropertyValue("--width-of-fixed-components"));
 			needs = this.ZOTERO_NEEDS.items + (Number.isFinite(fixed) ? fixed : this.ZOTERO_NEEDS.fixed);
 		}
@@ -379,10 +379,16 @@ Object.assign(Zusia, {
 		event.preventDefault();
 	},
 
+	// Zotero 11 also has library tabs it has not loaded, whose type is "library-unloaded".
+	inLibrary(win) {
+		let tabs = win.Zotero_Tabs;
+		return tabs?.selectedIsLibrary ?? tabs?.selectedType === "library";
+	},
+
 	// The paper the dock follows: the open reader's, or the library's single selection.
 	dockItem(win) {
 		let tabs = win.Zotero_Tabs;
-		if (tabs.selectedType === "library") {
+		if (this.inLibrary(win)) {
 			let items = win.ZoteroPane.getSelectedItems();
 			return items.length === 1 ? items[0] : null;
 		}
@@ -397,15 +403,17 @@ Object.assign(Zusia, {
 		}
 		win.clearTimeout(dock.readerTimer);
 		// Zotero builds a new items tree when it reloads its data; the listener goes with it.
+		// Zotero 11 has one per library tab, and none in a window opened on a reader alone.
 		let tree = win.ZoteroPane.itemsView;
-		if (dock.itemsView && tree && tree !== dock.itemsView) {
-			dock.itemsView.onSelect.removeListener(dock.onSelect);
+		if (tree && tree !== dock.itemsView) {
+			win.clearTimeout(dock.treeTimer);
+			dock.itemsView?.onSelect.removeListener(dock.onSelect);
 			tree.onSelect.addListener(dock.onSelect);
 			dock.itemsView = tree;
 		}
 		let item = this.dockItem(win);
 		// A reader tab is selected a moment before Zotero has its reader.
-		if (!item && win.Zotero_Tabs.selectedType !== "library" && tries) {
+		if (!item && !this.inLibrary(win) && tries) {
 			dock.readerTimer = win.setTimeout(() => this.syncDock(win, tries - 1).catch(e => this.logError("syncDock", e)), 200);
 		}
 		let usable = !!item && (item.isRegularItem() || item.isFileAttachment());

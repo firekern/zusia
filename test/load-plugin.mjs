@@ -48,6 +48,7 @@ export function loadPlugin({ prefs = {}, files = new Map() } = {}) {
 	window.ChromeUtils = { importESModule: () => ({ OS, Subprocess }) };
 	window.Zotero = {
 		debug() {},
+		DataDirectory: { dir: "/zotero" },
 		Promise: { delay: () => new Promise(() => {}) },
 		Prefs: {
 			get: key => prefs[key],

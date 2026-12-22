@@ -263,6 +263,27 @@ test("acp: a stdin that will not close still ends in a kill, settled requests an
 	assert.ok(env.plugin._logLines.some(line => line.includes("closing the ACP stdin: Error: pipe is broken")), "the failed close is in Zusia's log");
 });
 
+test("acp: a pipe that closes because Zusia closed it is no error; one that breaks on its own is", async () => {
+	for (const closing of [true, false]) {
+		const env = loadPlugin();
+		const fake = fakeProcess();
+		let breakPipe;
+		fake.proc.stdout.readString = () => new Promise((resolve, reject) => { breakPipe = () => reject(new Error("File closed")); });
+		const connection = env.plugin.createAcpConnection(fake.proc, { label: "Agent", cwd: "/data/zusia" });
+		await flush();
+		fake.stderr.push("no such model\n");
+		fake.finish(closing ? 0 : 127);
+		const closed = closing && connection.close();
+		breakPipe();
+		await closed;
+		await new Promise(resolve => setTimeout(resolve, 20));
+		const errors = env.plugin._logLines.filter(line => line.includes("ERROR in reading the ACP agent"));
+		assert.equal(errors.length, closing ? 0 : 1);
+		assert.equal(env.plugin._logLines.some(line => line.includes("ACP agent went away in /data/zusia: Agent exited with code 127: no such model")), !closing,
+			"the log keeps the folder, the exit code and what the agent said");
+	}
+});
+
 test("acp: a kill that throws still settles every pending request", async () => {
 	const env = loadPlugin();
 	const fake = fakeProcess();

@@ -129,8 +129,17 @@ test("a tag is the only thing that publishes a release, and it is checked agains
 	assert.match(ci, /workflow_call:/, "the release can call it");
 	assert.match(ci, /zotero:\n\s+needs: test-and-build\n/, "the plugin runs inside Zotero once it is built");
 	assert.match(ci, /XPI: 1/, "as the packaged .xpi a user installs");
-	for (const version of ["7.", "8.", "9.", "10."]) {
+	for (const version of ["7.", "8.", "9.", "10.", "11."]) {
 		assert.ok(new RegExp('zotero: \\[.*"' + version.replace(".", "\\.")).test(ci), "Zotero " + version + "x is checked");
+	}
+});
+
+test("every manifest accepts the same Zotero versions, up to the newest one CI runs", () => {
+	const range = path => JSON.parse(read(path)).applications.zotero.strict_max_version;
+	const newest = /zotero: \[.*"(\d+)\.[\d.]+"\]/.exec(read(".github/workflows/ci.yml"))[1];
+	for (const path of ["src/manifest.json", "test/integration/tester/manifest.json", "test/integration/api-probe/manifest.json",
+		"test/integration/live-api-probe/manifest.json", "test/integration/windows/probe/manifest.json"]) {
+		assert.equal(range(path), newest + ".*", path);
 	}
 });
 

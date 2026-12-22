@@ -4,7 +4,7 @@ Object.assign(Zusia, {
 	// The JSON-RPC pipe to an agent: one request per id, the agent's notifications and
 	// its own requests answered by the caller, and a close that leaves nothing pending.
 
-	createAcpConnection(proc, { label, onNotification, onRequest } = {}) {
+	createAcpConnection(proc, { label, cwd, onNotification, onRequest } = {}) {
 		let pending = new Map();
 		let nextId = 1;
 		let stderr = "";
@@ -163,7 +163,10 @@ Object.assign(Zusia, {
 				}
 			}
 			catch (e) {
-				this.logError("reading the ACP agent", e);
+				// close() ends this read too, and Gecko reports that as "File closed".
+				if (!ended) {
+					this.logError("reading the ACP agent", e);
+				}
 			}
 			if (ended) {
 				return;
@@ -171,6 +174,7 @@ Object.assign(Zusia, {
 			ended = true;
 			await waitFor(exitPromise, 150);
 			await waitFor(stderrDone, 150);
+			this.log("ACP agent went away in " + cwd + ": " + closedError().message);
 			rejectPending();
 		})();
 

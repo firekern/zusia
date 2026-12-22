@@ -263,7 +263,9 @@ test("API persistent credentials use encryption and their own login realm", asyn
 	const e = env();
 	let stored = null;
 	e.window.Services.logins = {
-		findLogins: async (host, form, realm) => stored && stored.realm === realm ? [stored] : [],
+		// As from Zotero 11 on.
+		findLogins: () => { throw new Error("LoginManager.findLogins() was removed. Use searchLoginsAsync() instead."); },
+		searchLoginsAsync: async ({ origin, httpRealm }) => stored && stored.host === origin && stored.realm === httpRealm ? [stored] : [],
 		addLoginAsync: async login => { stored = login; },
 		modifyLoginAsync: async (old, login) => { stored = login; },
 		removeLoginAsync: async () => { stored = null; },
@@ -284,7 +286,7 @@ test("native Zotero synchronous login-manager methods can replace and remove enc
 	const e = env();
 	let stored = null;
 	e.window.Services.logins = {
-		findLogins: () => stored ? [stored] : [],
+		searchLoginsAsync: async () => stored ? [stored] : [],
 		addLoginAsync: async login => { stored = login; },
 		modifyLogin: (old, login) => { stored = login; },
 		removeLogin: () => { stored = null; },
