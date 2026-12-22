@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.2
+
+- 🆕 **Zusia runs on Zotero 11.** Zotero 11 turned it off as not compatible.
+- 🔑 **API keys work on Zotero 11.** Zotero 11 removed the call Zusia read your saved keys with, so a connection with an API key would have failed there. Keys you already saved are found again.
+- 🗂️ **The panel follows every library tab.** In a Zotero 11 window opened on a PDF alone, the panel now follows the selection in a library tab you open later.
+- 🔌 **ACP agents start on a new profile.** Before you had opened any paper, Settings started an agent in a folder that did not exist yet, which failed, so its models never loaded. The folder is made first now.
+- 🧹 Closing an ACP agent no longer writes *ERROR … File closed* to `debug.log`. When an agent does go away on its own, the log says in which folder, with which exit code and what it printed.
+
 ## 1.9.1
 
 - 🔌 **Older ACP agents list their models.** An agent that sends its model list in the older ACP format, such as Gemini CLI 0.70, showed only *Default* in the model menu. Its models are listed now, and the one you pick is set before the question is sent, in a resumed session too. If the agent refuses that model, the question is not sent and the message says why. By @holamochi (#11).
