@@ -4,7 +4,7 @@ Object.assign(Zusia, {
 	// The chat as its own column at one edge of the main window, under the tab bar, so it
 	// is the same panel in the library and in every reader tab. The other placement is the
 	// section in Zotero's item pane (window.js).
-	DOCK_WIDTH: { min: 280, initial: 380 },
+	DOCK_WIDTH: { min: 280, initial: 380, keyStep: 20 },
 	// What Zotero's own panes need beside the dock. In the library that is its items list
 	// (370px, $min-width-items-pane) plus the panes Zotero itself counts as fixed, which it
 	// publishes on the root element; elsewhere the reader, which shrinks further.
@@ -77,7 +77,12 @@ Object.assign(Zusia, {
 		let body = this.el(doc, "div", "zs-dock-body");
 		let rail = this.el(doc, "div", "zs-dock-rail");
 		let resizer = this.el(doc, "div", "zs-dock-resizer");
+		resizer.tabIndex = 0;
+		resizer.setAttribute("role", "separator");
+		resizer.setAttribute("aria-orientation", "vertical");
+		resizer.setAttribute("aria-label", "Width of Zusia's panel");
 		resizer.addEventListener("pointerdown", event => this.startDockResize(win, event));
+		resizer.addEventListener("keydown", event => this.moveDockEdge(win, event));
 		// A double click puts the width back, as Zotero's own splitters do.
 		resizer.addEventListener("dblclick", () => this.setDockWidth(this.DOCK_WIDTH.initial));
 		box.append(rail, body, resizer);
@@ -261,8 +266,13 @@ Object.assign(Zusia, {
 		dock.body.hidden = !open;
 		dock.resizer.hidden = !open;
 		// Mid-drag the edge stays under the pointer: the saved width is the one before the drag.
-		dock.box.style.width = open ? (dock.dragged ?? this.dockWidth(win)) + "px" : "";
-		dock.box.classList.toggle("zs-dock-drawer", open && this.dockLimits(win).drawer);
+		let width = dock.dragged ?? this.dockWidth(win);
+		let { drawer, max } = this.dockLimits(win);
+		dock.box.style.width = open ? width + "px" : "";
+		dock.box.classList.toggle("zs-dock-drawer", open && drawer);
+		dock.resizer.setAttribute("aria-valuemin", String(this.DOCK_WIDTH.min));
+		dock.resizer.setAttribute("aria-valuemax", String(max));
+		dock.resizer.setAttribute("aria-valuenow", String(Math.round(width)));
 		if (open) {
 			this.syncDock(win).catch(e => this.logError("syncDock", e));
 		}
@@ -337,6 +347,26 @@ Object.assign(Zusia, {
 		dock.tip = tip;
 	},
 
+	// Which way the edge goes as the panel widens: 1 to the right, -1 to the left. It is the
+	// edge that faces Zotero's panes, so a panel on the right grows leftwards.
+	dockGrowth(win, box) {
+		return (win.getComputedStyle(box).direction === "rtl" ? -1 : 1) * (box.dataset.side === "right" ? -1 : 1);
+	},
+
+	// What a drag does, from the keyboard: the edge goes where the arrow points.
+	moveDockEdge(win, event) {
+		let { min, keyStep } = this.DOCK_WIDTH;
+		let { max } = this.dockLimits(win);
+		let step = keyStep * this.dockGrowth(win, this._docks.get(win).box);
+		let width = this.dockWidth(win);
+		let wanted = { ArrowRight: width + step, ArrowLeft: width - step, Home: min, End: max }[event.key];
+		if (wanted === undefined) {
+			return;
+		}
+		event.preventDefault();
+		this.setDockWidth(Math.min(max, Math.max(min, wanted)));
+	},
+
 	startDockResize(win, event) {
 		if (event.button !== 0) {
 			return;
@@ -345,12 +375,11 @@ Object.assign(Zusia, {
 		let { box, resizer } = dock;
 		let startX = event.screenX;
 		let startWidth = box.getBoundingClientRect().width;
-		// The edge that is dragged faces Zotero's panes: a panel on the right grows leftwards.
-		let towardsEnd = (win.getComputedStyle(box).direction === "rtl" ? -1 : 1) * (box.dataset.side === "right" ? -1 : 1);
+		let growth = this.dockGrowth(win, box);
 		let width = startWidth;
 		let move = (e) => {
 			// What is shown is what is saved: the pointer may be far past either limit.
-			width = Math.min(this.dockLimits(win).max, Math.max(this.DOCK_WIDTH.min, startWidth + towardsEnd * (e.screenX - startX)));
+			width = Math.min(this.dockLimits(win).max, Math.max(this.DOCK_WIDTH.min, startWidth + growth * (e.screenX - startX)));
 			// The pref is written once, on release; meanwhile only this window follows the pointer.
 			dock.dragged = width;
 			box.style.width = width + "px";
