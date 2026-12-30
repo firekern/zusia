@@ -71,6 +71,18 @@
 .zs-prefs [hidden] {
 	display: none !important;
 }
+/* Heard, not seen. Out of the flow, so the column's gap does not count it either;
+   hidden or display: none, a screen reader would skip it. */
+.zs-announcer {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
 .zs-root button,
 .zs-prefs button {
 	appearance: none;

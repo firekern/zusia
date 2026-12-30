@@ -211,6 +211,53 @@ test("dragging the dock's edge resizes it within its limits and remembers the wi
 	assert.equal(prefs[PREFIX + "dockWidth"], 380, "a double click puts the width back");
 });
 
+test("the dock's edge is a separator the keyboard moves, saved as a drag is", () => {
+	const { plugin, window, dock, prefs } = mainWindow();
+	plugin.applyPlacement();
+	const edge = dock().querySelector(".zs-dock-resizer");
+	const press = (key) => {
+		const event = new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+		edge.dispatchEvent(event);
+		return event.defaultPrevented;
+	};
+	const value = name => Number(edge.getAttribute("aria-value" + name));
+	assert.equal(edge.tabIndex, 0);
+	assert.equal(edge.getAttribute("role"), "separator");
+	assert.equal(edge.getAttribute("aria-orientation"), "vertical");
+	assert.ok(edge.getAttribute("aria-label"));
+	const { max } = plugin.dockLimits(window);
+	assert.deepEqual([value("min"), value("now"), value("max")], [280, 380, max]);
+
+	// The edge goes where the arrow points: a panel on the right grows to the left.
+	assert.equal(press("ArrowLeft"), true);
+	assert.equal(dock().style.width, "400px");
+	assert.equal(prefs[PREFIX + "dockWidth"], 400);
+	assert.equal(value("now"), 400);
+	press("ArrowRight");
+	press("ArrowRight");
+	assert.equal(prefs[PREFIX + "dockWidth"], 360);
+	plugin.setPlacement("left");
+	press("ArrowRight");
+	assert.equal(prefs[PREFIX + "dockWidth"], 380, "and one on the left to the right");
+
+	press("Home");
+	assert.deepEqual([prefs[PREFIX + "dockWidth"], value("now")], [280, 280]);
+	press("ArrowLeft");
+	assert.equal(prefs[PREFIX + "dockWidth"], 280, "no narrower than a drag can make it");
+	press("End");
+	assert.deepEqual([prefs[PREFIX + "dockWidth"], value("now")], [max, max]);
+	press("ArrowRight");
+	assert.equal(prefs[PREFIX + "dockWidth"], max);
+
+	assert.equal(press("Tab"), false);
+	assert.equal(press("ArrowUp"), false);
+	// A narrower window leaves the panel less room, and the edge says so.
+	Object.defineProperty(window, "innerWidth", { value: 1250, configurable: true });
+	window.dispatchEvent(new window.Event("resize"));
+	assert.deepEqual([value("now"), value("max")], [plugin.dockLimits(window).max, plugin.dockLimits(window).max]);
+	assert.ok(value("max") < max);
+});
+
 test("Ask Zusia from the reader opens the dock and leaves Zotero's context pane alone", async () => {
 	const { plugin, window, openReader, dock, prefs } = mainWindow({ [PREFIX + "dockOpen"]: false });
 	plugin.applyPlacement();

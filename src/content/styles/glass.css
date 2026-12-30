@@ -123,7 +123,7 @@
 		color-mix(in srgb, var(--zs-accent) 20%, var(--zs-glass)),
 		color-mix(in srgb, var(--tag-purple, #a28ae5) 12%, var(--zs-glass)));
 }
-.zs-root[data-style="glass"] .zs-user-edit {
+.zs-root[data-style="glass"] :is(.zs-user-edit, .zs-user-expand) {
 	background: var(--zs-glass-strong) !important;
 }
 .zs-root[data-style="glass"] .zs-rich pre {

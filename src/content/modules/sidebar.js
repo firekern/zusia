@@ -104,13 +104,33 @@ Object.assign(Zusia, {
 				}
 			}).observe(log, { childList: true });
 		}
-		let back = this.ghostButton(doc, "zs-back", "back", "Back", () => this.goBack(root));
+		let back = this.ghostButton(doc, "zs-back", "back", "Back", () => {
+			this.goBack(root);
+			// An answer rendered again took the reference with it, and hidden, this button
+			// would leave the keyboard nowhere.
+			if (back.hidden && doc.activeElement === back) {
+				input.focus();
+			}
+		});
 		back.hidden = true;
-		log.addEventListener("click", (event) => {
-			let ref = event.target.closest && event.target.closest(".zs-ref-ok");
-			if (ref) {
-				event.preventDefault();
-				this.followRef(root, ref);
+		let follow = (event) => {
+			let ref = event.target.closest(".zs-ref-ok");
+			if (!ref) {
+				return;
+			}
+			event.preventDefault();
+			// Only the place reached now glows, which is also how it is found here.
+			log.querySelectorAll(".zs-flash").forEach(node => node.classList.remove("zs-flash"));
+			this.followRef(root, ref);
+			// The focus goes with the eye: left on the reference, the next Tab would scroll back to it.
+			let place = log.querySelector(".zs-flash");
+			place.tabIndex = -1;
+			place.focus({ preventScroll: true });
+		};
+		log.addEventListener("click", follow);
+		log.addEventListener("keydown", (event) => {
+			if (event.key === "Enter") {
+				follow(event);
 			}
 		});
 		logWrap.append(log, jump, back);
@@ -162,7 +182,12 @@ Object.assign(Zusia, {
 		});
 		runtime.append(state, refresh);
 		composer.append(context, runtime, attachments, input, controls);
-		root.append(header, paperCard, logWrap, quick, composer);
+		// Outside the log, which every render empties, and instead of making the log itself a
+		// live region: an answer being written would be read out token by token.
+		let announcer = this.el(doc, "div", "zs-announcer");
+		announcer.setAttribute("role", "status");
+		announcer.setAttribute("aria-live", "polite");
+		root.append(header, paperCard, logWrap, quick, composer, announcer);
 		root.addEventListener("keydown", event => this.handleShortcut(root, event));
 		// A sheet or the wizard lies over the chat and needs room even when the chat is
 		// short. Marked with a class, since Zotero 7's Gecko has no :has() to ask with.
@@ -465,14 +490,24 @@ Object.assign(Zusia, {
 		card.appendChild(edit);
 		view.logEl.appendChild(card);
 		if (card.scrollHeight > 150) {
-			card.classList.add("zs-clamped");
-			card.title = "Click to show the whole message";
+			let fold = (clamped) => {
+				card.classList.toggle("zs-clamped", clamped);
+				card.title = clamped ? "Click to show the whole message" : "";
+				toggle.title = clamped ? "Show the whole message" : "Show less";
+				toggle.setAttribute("aria-expanded", String(!clamped));
+			};
+			// The card holds links and buttons, so it cannot be a button too: the keyboard gets one of its own.
+			let toggle = this.iconButton(view.doc, "zs-small zs-user-expand", "Show the whole message", "chevron", (event) => {
+				event.stopPropagation();
+				fold(!card.classList.contains("zs-clamped"));
+			});
+			card.insertBefore(toggle, edit);
 			card.addEventListener("click", () => {
 				if (!view.doc.defaultView.getSelection().toString()) {
-					card.classList.toggle("zs-clamped");
-					card.title = card.classList.contains("zs-clamped") ? "Click to show the whole message" : "";
+					fold(!card.classList.contains("zs-clamped"));
 				}
 			});
+			fold(true);
 		}
 		this.scrollToEnd(view.logEl);
 		return card;

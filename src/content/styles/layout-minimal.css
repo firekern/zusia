@@ -126,13 +126,17 @@
 	box-shadow: none;
 }
 /* Beside the message instead of over its last words, which a short message would hide. */
-.zs-root[data-layout="minimal"] .zs-user:not(.zs-clamped) .zs-user-edit {
+.zs-root[data-layout="minimal"] .zs-user:not(.zs-clamped) :is(.zs-user-edit, .zs-user-expand) {
 	inset-block-start: 50%;
 	inset-inline-end: calc(100% + 3px);
 	transform: translateY(-50%);
 	background: transparent !important;
 }
-.zs-root[data-layout="minimal"] .zs-user:not(.zs-clamped) .zs-user-edit:hover {
+/* Under the other: the margin beside a long message has room for one. */
+.zs-root[data-layout="minimal"] .zs-user:not(.zs-clamped) .zs-user-expand {
+	margin-block-start: 24px;
+}
+.zs-root[data-layout="minimal"] .zs-user:not(.zs-clamped) :is(.zs-user-edit, .zs-user-expand):hover {
 	background: var(--zs-hover) !important;
 }
 
