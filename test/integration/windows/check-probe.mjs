@@ -20,7 +20,9 @@ for (const { name, args, value, error } of probe.calls) {
 	}
 	const real = error === undefined ? { value } : { error };
 	// Error texts differ; what matters is that both refuse, or both give the same path.
-	const same = "error" in real ? "error" in model : model.value === real.value;
+	// After 10.0.8 OS.Path.join also turns "/" into "\\"; the model keeps the older, harsher answer.
+	const same = "error" in real ? "error" in model
+		: model.value === real.value || (name === "OS.Path.join" && model.value?.replaceAll("/", "\\") === real.value);
 	mismatches += !same;
 	console.log((same ? "  ✔ " : "  ✖ ") + name + "(" + args.map(a => JSON.stringify(a)).join(", ") + ") → " +
 		JSON.stringify(real) + (same ? "" : "  model: " + JSON.stringify(model)));
