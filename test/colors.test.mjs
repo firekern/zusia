@@ -211,3 +211,13 @@ test("the focus ring shows at 3:1 on every ground, whatever the accent", () => {
 	}
 	assertContrast(SEEN, [[":root", ".zs-root", ".zs-dock"]], ".zs-dock-resizer:focus-visible", "outline");
 });
+
+test("a field has its own ground and edge in the chat too, not only in Settings", () => {
+	// The wizard's select and prompt, and a memory note being edited. With these unset the whole
+	// border was dropped, and the colour it takes on focus had nothing to show on.
+	for (const theme of ["light", "dark"]) {
+		for (const name of ["--zs-field", "--zs-stroke"]) {
+			assert.ok(declared(theme, ROOT, name), name);
+		}
+	}
+});

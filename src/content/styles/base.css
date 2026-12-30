@@ -29,6 +29,9 @@
 	--zs-overlay: var(--material-mix-quarternary, #e5e5e5);
 	--zs-border: color-mix(in srgb, var(--material-mix-quarternary, #e5e5e5) 50%, var(--zs-line));
 	--zs-border-strong: var(--zs-line);
+	/* Form fields on a sheet or in the wizard; Settings has its own (prefs.css). */
+	--zs-field: var(--zs-ground);
+	--zs-stroke: var(--zs-border-strong);
 	--zs-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
 
 	--zs-radius-control: 6px;
