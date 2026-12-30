@@ -188,3 +188,13 @@ test("every file in src/content/modules is in Zusia.MODULES, and nothing else is
 	assert.deepEqual([...listed].sort(), moduleFiles().map(name => name.replace(/\.js$/, "")).sort());
 	assert.equal(new Set(listed).size, listed.length, "no module listed twice");
 });
+
+test("every action is pinned to a commit, so a moved tag cannot change what CI runs", () => {
+	for (const name of readdirSync(new URL("../.github/workflows/", import.meta.url))) {
+		for (const [, action] of read(".github/workflows/" + name).matchAll(/^\s*(?:- )?uses:\s*["']?([^\s"'#]+)/gm)) {
+			// A path is this repository's own workflow, at the commit being run.
+			if (action.startsWith("./")) continue;
+			assert.match(action, /@[0-9a-f]{40}$/, name + ": " + action);
+		}
+	}
+});
