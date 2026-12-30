@@ -40,7 +40,7 @@
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-	/* As the log: room for a focus ring, and back. */
+	/* Room for a focus ring, which the scroller would clip; the margin takes it back. */
 	margin: -4px;
 	padding: 4px;
 	user-select: text;

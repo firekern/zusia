@@ -234,19 +234,29 @@ test("an error reads at 4.5:1 on its own red tint", () => {
 	assertContrast(READ, [PREFS], ".zs-acp-error", "color");
 });
 
-test("a scroller leaves its controls the 3px the ring needs, without moving them", () => {
+test("the ring of what is flush with a scroller's edge is not cut by it", () => {
 	// top, right, bottom, left of a margin or a padding.
 	const sides = (value) => {
 		const [top, right = top, bottom = top, left = right] = value.split(" ").map(parseFloat);
 		return { top, right, bottom, left };
 	};
-	const scrollers = [".zs-log", ".zs-panel-body", '.zs-root[data-chatting="true"] .zs-quick', '.zs-root[data-layout="minimal"][data-chatting="true"] .zs-quick'];
-	for (const selector of scrollers) {
-		const { padding, margin } = STYLES.find(rule => rule.selectors.includes(selector) && rule.declarations.padding)?.declarations || {};
-		assert.ok(padding && margin, selector + " cuts the ring at its edge");
+	const box = selector => STYLES.find(rule => rule.selectors.includes(selector) && rule.declarations.padding).declarations;
+	// Either there is room inside for the 3px it takes, which the margin takes back…
+	for (const selector of [".zs-panel-body", '.zs-root[data-chatting="true"] .zs-quick']) {
+		const { padding, margin = "0" } = box(selector);
 		for (const side of ["left", "right"]) {
 			assert.ok(sides(padding)[side] >= 3 && sides(margin)[side] <= -3, selector + ", " + side);
 		}
+	}
+	// …or, in the log and in Minimal's row of prompts, the ring is drawn inside the control. A
+	// margin there would reach past the pane: Flat has no padding at the sides in the item pane.
+	const minimalQuick = '.zs-root[data-layout="minimal"][data-chatting="true"] .zs-quick';
+	for (const selector of [".zs-log", minimalQuick]) {
+		const { margin = "0" } = box(selector);
+		assert.deepEqual([sides(margin).left, sides(margin).right], [0, 0], selector + " reaches past the pane");
+	}
+	for (const control of [":is(.zs-activity-head, .zs-footer button):focus-visible", minimalQuick.replace("quick", "pill") + ":focus-visible"]) {
+		assert.ok(STYLES.some(rule => rule.selectors.includes(control) && rule.declarations["outline-offset"] === "-2px"), control);
 	}
 });
 

@@ -124,6 +124,11 @@
 .zs-error-head:focus-visible {
 	border-radius: inherit;
 }
+/* Flush with the log's edge, which clips. Room in the log for the ring would have to be
+   taken back by a margin, and that reaches past the pane: Flat has no padding there. */
+:is(.zs-activity-head, .zs-footer button):focus-visible {
+	outline-offset: -2px;
+}
 .zs-root .zs-i,
 .zs-prefs .zs-i {
 	display: block;
