@@ -18,7 +18,10 @@
 	--zs-font-size: var(--zotero-font-size, 13px);
 
 	--zs-text: var(--fill-primary, rgba(0, 0, 0, 0.85));
-	--zs-muted: var(--fill-secondary, rgba(0, 0, 0, 0.55));
+	/* Zotero's own grey is just under 4.5:1 once it leaves the plain pane: on a menu, under
+	   the pointer, over the glow. A little of the text colour brings it back. */
+	--zs-muted: color-mix(in srgb, var(--fill-secondary, rgba(0, 0, 0, 0.55)) 85%, var(--zs-text));
+	/* 1.8:1. For lines, for what is off, and never for something to read. */
 	--zs-faint: var(--fill-tertiary, rgba(0, 0, 0, 0.25));
 	--zs-line: var(--fill-quarternary, rgba(0, 0, 0, 0.1));
 	--zs-hover: var(--fill-quinary, rgba(0, 0, 0, 0.05));
@@ -40,13 +43,16 @@
 
 	--zs-accent-soft: color-mix(in srgb, var(--zs-accent) 12%, transparent);
 	--zs-accent-line: color-mix(in srgb, var(--zs-accent) 55%, transparent);
-	--zs-accent-ink: color-mix(in srgb, var(--zs-accent) 80%, var(--zs-text));
+	/* The accent as text, down to the palest preset on its own tint. */
+	--zs-accent-ink: color-mix(in srgb, var(--zs-accent) 60%, var(--zs-text));
+	--zs-error-ink: color-mix(in srgb, var(--color-invalid, #b81d29) 65%, var(--zs-text));
 }
-/* On a dark pane the accent itself is too dim for text (about 3.3:1): lean it towards the text colour. */
+/* On a dark pane the grey and the accent need more of the text colour to be read. */
 @media (prefers-color-scheme: dark) {
 	.zs-root,
 	.zs-prefs {
-		--zs-accent-ink: color-mix(in srgb, var(--zs-accent) 50%, var(--zs-text));
+		--zs-muted: color-mix(in srgb, var(--fill-secondary) 55%, var(--zs-text));
+		--zs-accent-ink: color-mix(in srgb, var(--zs-accent) 36%, var(--zs-text));
 	}
 }
 

@@ -104,6 +104,8 @@
 }
 .zs-tile[data-missing="true"] {
 	position: relative;
+}
+.zs-tile[data-missing="true"] .zs-i {
 	opacity: 0.6;
 }
 .zs-tile[data-missing="true"]::after {

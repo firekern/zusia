@@ -239,7 +239,7 @@
 	margin-top: 8px;
 	font-size: 0.88em;
 	line-height: 1.4;
-	color: var(--accent-red, #db2c3a);
+	color: var(--zs-error-ink);
 }
 
 /* Form controls */
@@ -286,7 +286,7 @@
 }
 .zs-field::placeholder,
 .zs-textarea::placeholder {
-	color: var(--zs-faint);
+	color: var(--zs-muted);
 	opacity: 1;
 }
 .zs-button {

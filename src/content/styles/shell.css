@@ -119,11 +119,11 @@
 	border-inline-end: var(--material-panedivider);
 	color: var(--fill-primary);
 	/* As .zs-root has it, for the dock's own parts, which are outside it. */
-	--zs-accent-ink: color-mix(in srgb, var(--zs-accent, var(--accent-blue)) 80%, var(--fill-primary));
+	--zs-accent-ink: color-mix(in srgb, var(--zs-accent, var(--accent-blue)) 60%, var(--fill-primary));
 }
 @media (prefers-color-scheme: dark) {
 	.zs-dock {
-		--zs-accent-ink: color-mix(in srgb, var(--zs-accent, var(--accent-blue)) 50%, var(--fill-primary));
+		--zs-accent-ink: color-mix(in srgb, var(--zs-accent, var(--accent-blue)) 36%, var(--fill-primary));
 	}
 }
 :is(.zs-dock-tip, .zs-dock-rail) :focus-visible {
@@ -211,14 +211,14 @@
 	align-items: center;
 	padding: 6px 4px;
 }
-/* The rail is outside .zs-root: of the --zs-* variables only the accent reaches it, set on the dock. */
+/* The rail is outside .zs-root: of the --zs-* variables only the accent and its ink reach it, set on the dock. */
 .zs-dock-rail .zs-icon {
 	appearance: none;
 	margin: 0;
 	width: 28px;
 	height: 28px;
 	border-radius: 5px;
-	color: var(--zs-accent) !important;
+	color: var(--zs-accent-ink) !important;
 }
 .zs-dock-rail .zs-icon:hover {
 	background: color-mix(in srgb, var(--zs-accent) 14%, transparent);

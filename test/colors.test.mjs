@@ -4,15 +4,8 @@ import { readFileSync } from "node:fs";
 import { loadPlugin } from "./load-plugin.mjs";
 
 const { plugin } = loadPlugin();
-// Zotero's item pane backgrounds and primary text colours (flattened alpha).
-const THEMES = {
-	light: { bg: "#ffffff", text: "#262626" },
-	dark: { bg: "#1e1e1e", text: "#e6e6e6" },
-};
-const mix = (a, b, weightA) => "#" + [1, 3, 5].map((i) => {
-	const v = Math.round(parseInt(a.slice(i, i + 2), 16) * weightA + parseInt(b.slice(i, i + 2), 16) * (1 - weightA));
-	return v.toString(16).padStart(2, "0");
-}).join("");
+// Zotero's item pane backgrounds.
+const THEMES = { light: "#ffffff", dark: "#1e1e1e" };
 
 for (const { name, color: preset } of plugin.ACCENTS) {
 	const color = preset || plugin.ZOTERO_ACCENT;
@@ -21,12 +14,8 @@ for (const { name, color: preset } of plugin.ACCENTS) {
 		// asks 3:1 for graphical objects.
 		const onAccent = plugin.contrast(color, plugin.textOn(color));
 		assert.ok(onAccent >= 3, `send icon contrast ${onAccent.toFixed(2)} < 3`);
-		for (const [theme, { bg, text }] of Object.entries(THEMES)) {
-			// --zs-accent-ink: accent mixed 78% with the text colour (buttons, labels).
-			const ink = mix(color, text, 0.78);
-			const inkContrast = plugin.contrast(ink, bg);
-			assert.ok(inkContrast >= 3, `${theme}: accent ink contrast ${inkContrast.toFixed(2)} < 3`);
-			// The send button and focus ring are the raw accent on the pane background.
+		for (const [theme, bg] of Object.entries(THEMES)) {
+			// The send button is the raw accent on the pane background.
 			const ui = plugin.contrast(color, bg);
 			assert.ok(ui >= 1.8, `${theme}: accent vs background ${ui.toFixed(2)} too faint`);
 		}
@@ -118,6 +107,7 @@ test("whatever the keyboard reaches is ringed, and no rule takes the ring away w
 const TOKENS = parse(read("test/zotero-tokens.css"), "zotero-tokens.css");
 const ROOT = [":root", ".zs-root"];
 const GLASS = [...ROOT, '.zs-root[data-style="glass"]'];
+const DOCK = [...ROOT, ".zs-dock"];
 const PREFS = [":root", ".zs-root", ".zs-prefs"];
 
 // What a property is worth on an element that matches these selectors, in one theme.
@@ -203,13 +193,64 @@ function assertContrast(least, surfaces, selector, property, { layers = [], layo
 	}
 }
 
+const READ = 4.5;
 const SEEN = 3;
+
+test("text of every rank reads at 4.5:1, on the pane, on cards, in menus and in Settings", () => {
+	// Secondary text, also under the pointer (a menu row, the paper chip) and on a tint.
+	for (const layers of [[], [HOVER], [TINT]]) {
+		assertContrast(READ, [ROOT, GLASS], ".zs-menu-desc", "color", { layers });
+		assertContrast(READ, [PREFS], ".zs-row-hint", "color", { layers });
+	}
+	for (const selector of [".zs-by", ".zs-stopped", ".zs-seconds", ".zs-input::placeholder"]) {
+		assertContrast(READ, [ROOT, GLASS], selector, "color");
+	}
+	for (const selector of [".zs-field::placeholder", ".zs-textarea::placeholder", ".zs-api-profile input::placeholder"]) {
+		assertContrast(READ, [PREFS], selector, "color");
+	}
+	const minimal = ['.zs-root[data-layout="minimal"]'];
+	for (const part of [".zs-input::placeholder", ".zs-activity-head", ".zs-context-chip", ".zs-footer :is(.zs-ghost, .zs-icon)"]) {
+		assertContrast(READ, [ROOT, GLASS], minimal[0] + " " + part, "color", { layout: minimal });
+	}
+});
+
+test("text in the accent reads at 4.5:1 with every preset, tinted chips included", () => {
+	for (const layers of [[], [TINT]]) {
+		for (const layout of ["standard", "minimal", "rich", "visual"]) {
+			assertContrast(READ, [ROOT, GLASS], ".zs-ref", "color", { layers, layout: ['.zs-root[data-layout="' + layout + '"]'] });
+		}
+		assertContrast(READ, [PREFS], ".zs-badge", "color", { layers });
+	}
+	assertContrast(READ, [ROOT, GLASS], ".zs-env-def .zs-env-head", "color");
+	// The folded panel is this one icon, and nothing beside it says what it is.
+	assertContrast(SEEN, [DOCK], ".zs-dock-rail .zs-icon", "color", { layers: [HOVER] });
+});
+
+test("an error reads at 4.5:1 on its own red tint", () => {
+	const red = "color-mix(in srgb, var(--accent-red) 9%, transparent)";
+	assertContrast(READ, [ROOT, GLASS], ".zs-error-head", "color", { layers: [red] });
+	assertContrast(READ, [ROOT, GLASS], ".zs-tex-error", "color");
+	assertContrast(READ, [ROOT, GLASS], ".zs-memory-reset.zs-confirm", "color");
+	assertContrast(READ, [PREFS], ".zs-acp-error", "color");
+});
 
 test("the focus ring shows at 3:1 on every ground, whatever the accent", () => {
 	for (const layers of [[], [HOVER], [TINT]]) {
 		assertContrast(SEEN, [ROOT, GLASS, PREFS], ":is(.zs-root, .zs-prefs) :focus-visible", "outline", { layers });
 	}
-	assertContrast(SEEN, [[":root", ".zs-root", ".zs-dock"]], ".zs-dock-resizer:focus-visible", "outline");
+	assertContrast(SEEN, [DOCK], ".zs-dock-resizer:focus-visible", "outline");
+});
+
+test("nothing that is read is faint or faded: those are for lines, icons and what is off", () => {
+	for (const { file, selectors, declarations } of STYLES) {
+		const where = file + ": " + selectors.join(", ");
+		if (/--zs-faint/.test(declarations.color || "") || /text/.test(declarations["background-clip"] || "") && /--zs-faint/.test(declarations.background)) {
+			assert.ok(selectors.every(s => /:disabled$/.test(s)), where + " sets text in the faint colour");
+		}
+		if (declarations.opacity > 0 && declarations.opacity < 1) {
+			assert.ok(selectors.every(s => /:disabled$|icon$|chevron$|\.zs-duo$|\.zs-i$|::before$|^\d+%$/.test(s)), where + " fades text");
+		}
+	}
 });
 
 test("a field has its own ground and edge in the chat too, not only in Settings", () => {

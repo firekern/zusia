@@ -3,9 +3,8 @@
    control is there, but sits back until the pointer or the keyboard comes to it. */
 
 .zs-root[data-layout="minimal"] {
-	/* The quietest a control may be at rest and still be found: 3:1 on the pane in
-	   both themes (muted alone is 4.6:1 in light, 5.2:1 in dark). */
-	--zs-min-dim: color-mix(in srgb, var(--zs-muted) 80%, transparent);
+	/* The quietest a label may be at rest and still be read: 4.5:1. */
+	--zs-min-dim: var(--zs-muted);
 }
 
 .zs-root[data-layout="minimal"] .zs-header-icon,
@@ -146,10 +145,8 @@
 	font-size: 0.86em !important;
 	color: var(--zs-min-dim) !important;
 }
-.zs-root[data-layout="minimal"] .zs-activity-head:hover,
-.zs-root[data-layout="minimal"] .zs-activity-head:focus-visible,
-.zs-root[data-layout="minimal"] .zs-activity.zs-open .zs-activity-head {
-	color: var(--zs-muted) !important;
+.zs-root[data-layout="minimal"] .zs-activity-head:is(:hover, :focus-visible) {
+	color: var(--zs-text) !important;
 }
 /* The actions gather under the start of the answer, where reading ends, instead of
    spreading across the whole width. */
