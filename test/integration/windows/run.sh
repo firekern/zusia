@@ -10,13 +10,16 @@
 # probe/ records how the real PathUtils and OS.Path answer, and check-probe.mjs
 # compares that with the path model the unit tests use (test/windows-env.mjs).
 # Results: test/integration/out-windows/results.json, probe.json and zotero-*.png
+#   bash test/integration/windows/run.sh
+#   ZOTERO_VERSION=11.0 XPI=1 bash test/integration/windows/run.sh   # after npm run build
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
 out="$repo/test/integration/out-windows"
-image=zusia-zotero-windows
+version="${ZOTERO_VERSION:-10.0.8}"
+image="zusia-zotero-windows:$version"
 
-docker build -q --platform linux/amd64 -t "$image" "$here" > /dev/null
+docker build -q --platform linux/amd64 --build-arg ZOTERO_VERSION="$version" -t "$image" "$here" > /dev/null
 # Gecko's software compositor sometimes dies under Wine on emulated x86 before the
 # tester has finished, which says nothing about the plugin: such a run is repeated.
 for attempt in 1 2 3; do
@@ -25,7 +28,7 @@ for attempt in 1 2 3; do
 	mkdir -p "$out"
 	find "$out" -mindepth 1 -delete
 	docker run --rm --platform linux/amd64 \
-		-e TIMEOUT="${TIMEOUT:-900}" \
+		-e TIMEOUT="${TIMEOUT:-900}" -e XPI \
 		-v "$repo:/repo:ro" -v "$out:/out" -v "$here/entry.sh:/entry.sh:ro" \
 		"$image"
 	[ -f "$out/results.json" ] && break

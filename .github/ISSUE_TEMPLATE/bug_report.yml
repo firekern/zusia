@@ -13,17 +13,17 @@ body:
     id: versions
     attributes:
       label: Versions
-      placeholder: "Plugin 2.15.0, Zotero 8.0, macOS 15"
+      placeholder: "Zusia 1.9.2, Zotero 11.0, macOS 15"
     validations:
       required: true
   - type: dropdown
     id: assistant
     attributes:
       label: Assistant
-      options: [Claude Code, OpenAI Codex, Google Antigravity, Not assistant-related]
+      options: [Claude Code, OpenAI Codex, Google Antigravity, ACP agent, Ollama, Unsloth, OpenAI-compatible API, Not assistant-related]
   - type: textarea
     id: log
     attributes:
       label: Debug log
-      description: Settings → Troubleshooting → Open debug log. Remove anything private.
+      description: Settings → Zusia → Troubleshooting → Open debug log. Remove anything private.
       render: text

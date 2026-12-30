@@ -9,11 +9,16 @@ on:
 permissions:
   contents: read
 
+# Two runs of one tag would write the same release: the second waits for the first.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   versions:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: The tag, package.json and the manifest must agree
         run: |
           tagged="${GITHUB_REF_NAME#v}"
@@ -36,17 +41,27 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The .xpi the checks ran on, not another build of the same commit.
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: zusia-xpi
       - run: node scripts/updates.mjs
 
+      # Safe to re-run: a job can die after the release exists, even as a draft with
+      # some assets missing. --verify-tag keeps gh from ever creating the tag itself.
       - name: Publish the release with the .xpi attached
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" zusia.xpi updates.json \
-            --title "Zusia $GITHUB_REF_NAME" \
-            --generate-notes
+          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft); then
+            gh release upload "$GITHUB_REF_NAME" zusia.xpi updates.json --clobber
+            if [ "$draft" = true ]; then
+              gh release edit "$GITHUB_REF_NAME" --draft=false
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" zusia.xpi updates.json \
+              --verify-tag \
+              --title "Zusia $GITHUB_REF_NAME" \
+              --generate-notes
+          fi

@@ -21,19 +21,21 @@ jobs:
   test-and-build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: zusia-xpi
           path: zusia.xpi
           if-no-files-found: error
+          # A re-run job meets the artifact its first attempt left under this name.
+          overwrite: true
 
   # The packaged plugin inside a real Zotero, on every major release the manifest
   # accepts: Zotero 7 is a much older Gecko than 11.
@@ -45,8 +47,8 @@ jobs:
       matrix:
         zotero: ["7.0.32", "8.0.4", "9.0.2", "10.0.8", "11.0"]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: zusia-xpi
       - name: Run the checks inside Zotero ${{ matrix.zotero }}
@@ -60,8 +62,9 @@ jobs:
           chmod 777 test/integration/out-linux
           bash test/integration/linux/run.sh
       - if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: zotero-${{ matrix.zotero }}-results
           path: test/integration/out-linux
           retention-days: 7
+          overwrite: true
