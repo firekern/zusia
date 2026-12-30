@@ -8,7 +8,7 @@
 		"vendor": "node scripts/vendor.mjs",
 		"test:api:zotero": "node test/native-api.mjs",
 		"test:api:live": "node test/live-api.mjs",
-		"test": "node --test test/*.test.mjs",
+		"test": "node --test --test-timeout=60000 test/*.test.mjs",
 		"build": "bash build.sh",
 		"shots": "bash test/screenshots.sh",
 		"test:zotero": "bash test/integration/run.sh",

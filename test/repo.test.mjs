@@ -99,6 +99,8 @@ test("package and manifest versions match", () => {
 	const manifest = JSON.parse(read("src/manifest.json"));
 	assert.equal(pkg.version, manifest.version);
 	assert.equal(pkg.scripts.build, "bash build.sh");
+	// A promise that never settles would otherwise hold npm test, and CI, for ever.
+	assert.match(pkg.scripts.test, /--test-timeout=\d+/);
 });
 
 test("CI runs the tests and builds the plugin", () => {
