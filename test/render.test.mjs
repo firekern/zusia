@@ -289,6 +289,23 @@ test("equation refs: \\eqref and \\ref chips resolve to (n), a \\tag keeps its o
 	assert.match(c.querySelector(".zs-ref-ok").title, /Equation \(1\)/);
 });
 
+test("equation refs: the model's own text that looks like our placeholder stays its text, and never breaks the answer", () => {
+	for (const [tex, own] of [
+		["\\text{zsref7}", ["zsref7"]],
+		["\\text{zsref0}", ["zsref0"]],
+		["\\hbox{zsref9}", ["zsref9"]],
+		// KaTeX joins the two into one <mtext>.
+		["\\text{zs}\\text{ref9}", ["zsref9"]],
+	]) {
+		const c = render(env, "$$ a \\label{eq:id} $$\n\n$" + tex + " \\eqref{eq:id}$ and more");
+		env.plugin.linkTheorems(c);
+		const inline = c.querySelector(".zs-math math");
+		assert.deepEqual([...inline.querySelectorAll("mtext:not([data-ref])")].map(m => m.textContent), own, tex);
+		assert.deepEqual([...inline.querySelectorAll("mtext[data-ref]")].map(m => m.textContent), ["(1)"], tex);
+		assert.equal(inline.querySelector("annotation").textContent, tex + " \\eqref{eq:id}", "the TeX source keeps the command");
+	}
+});
+
 test("equation refs: following one scrolls to the equation and flashes it", () => {
 	const c = render(env, "$$ y = x \\label{eq:id} $$\n\nSee \\eqref{eq:id}.");
 	c.classList.add("zs-log");
