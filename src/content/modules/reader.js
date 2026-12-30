@@ -53,7 +53,9 @@ Object.assign(Zusia, {
 	selectionPrompt(text, pageLabel, explain) {
 		// PDF text arrives with hard line breaks and runs of spaces; quote it as one line.
 		let quote = "> " + String(text).trim().replace(/\s+/g, " ");
-		let where = pageLabel ? " (p. " + pageLabel + ")" : "";
+		// The label is the PDF's own, and what is written here is sent as the user's words.
+		let label = ZusiaMap.cleanLabel(pageLabel);
+		let where = label ? " (p. " + label + ")" : "";
 		return explain
 			? "Explain this passage" + where + ":\n\n" + quote
 			: "About this passage" + where + ":\n\n" + quote + "\n\n";
@@ -75,7 +77,7 @@ Object.assign(Zusia, {
 			send,
 			selection: {
 				text: String(annotation.text).trim(),
-				pageLabel: annotation.pageLabel || "",
+				pageLabel: ZusiaMap.cleanLabel(annotation.pageLabel),
 				position: annotation.position || null,
 				attachmentID: item.id,
 			},
@@ -254,7 +256,7 @@ Object.assign(Zusia, {
 		await this.savePageCanvas(view.doc, source, path, 1);
 		this.stagePath(view, path);
 		if (!view.input.value.trim()) {
-			view.input.value = "Page " + (pageView.pageLabel || viewer.currentPageNumber) + ": ";
+			view.input.value = "Page " + (ZusiaMap.cleanLabel(pageView.pageLabel) || viewer.currentPageNumber) + ": ";
 			this.autoGrow(view.input);
 		}
 		view.input.focus();

@@ -177,7 +177,7 @@ Object.assign(Zusia, {
 			await this.updateMemory(dir, current => Object.assign({}, current, { pendingArchives: current.pendingArchives.filter(a => a.file !== archive) }));
 			return null;
 		}
-		let structure = await this.cachedStructure(dir);
+		let structure = this.sendingFullText() ? await this.cachedStructure(dir) : null;
 		let progress = this.trackingReading() ? await this.loadProgress(dir) : null;
 		let from = archive ? owed.from : memory.coveredThrough + 1;
 		let batch = this.consolidationBatch(history, from);
@@ -368,7 +368,8 @@ Object.assign(Zusia, {
 		let structure = await this.cachedStructure(dir);
 		let entry = structure && structure.outline.find(e => e.id === id);
 		let saved = entry ? await this.readJSON(OS.Path.join(dir, "cache", "pages.json"), null) : null;
-		if (!backend || !this.gisting() || !saved || saved.pages.length !== structure.pageCount) {
+		// The full text may have been turned off while it waited, and a gist is written from it.
+		if (!backend || !this.gisting() || !this.sendingFullText() || !saved || saved.pages.length !== structure.pageCount) {
 			return null;
 		}
 		let pages = saved.pages;

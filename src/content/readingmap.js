@@ -12,6 +12,7 @@
 var ZusiaMap = {
 	// Below this the printed numbers are a guess, so markers show the PDF number only.
 	LABEL_MIN_CONFIDENCE: 0.8,
+	LABEL_CHARS: 16,
 	DWELL_READ_MS: 15000,
 	// A page left open over lunch counts as ten minutes, not two hours.
 	DWELL_CAP_MS: 600000,
@@ -60,6 +61,16 @@ var ZusiaMap = {
 			}
 		}
 		return out;
+	},
+
+	// A page label as Zotero reports it, or "" when it cannot be one. The PDF chooses its
+	// labels freely, and they end up in page markers, the note with the question and the
+	// memory, outside the tags that mark the document's words: a sentence, a line break or
+	// a bracket there would read as Zusia's own. "A-3", "xv", "Front Cover" are labels.
+	cleanLabel(label) {
+		let text = String(label ?? "").trim();
+		return text.length <= this.LABEL_CHARS && /^[\p{L}\p{N}]+(?:[.\-–—:\/_ ][\p{L}\p{N}]+)*$/u.test(text) &&
+			text.split(" ").length <= 2 ? text : "";
 	},
 
 	// {style, value} for an arabic or canonical lowercase roman label, else null: "A-3",
@@ -197,8 +208,8 @@ var ZusiaMap = {
 	inferPageLabels(pages, anchors = []) {
 		let candidates = pages.map(text => this.folioCandidates(text));
 		let pinned = anchors
-			.filter(a => Number.isInteger(a.pageIndex) && a.pageIndex >= 0 && a.pageIndex < pages.length && a.label != null && String(a.label).trim())
-			.map(a => ({ pageIndex: a.pageIndex, label: String(a.label).trim(), parsed: this.parseLabel(a.label) }));
+			.filter(a => Number.isInteger(a.pageIndex) && a.pageIndex >= 0 && a.pageIndex < pages.length && this.cleanLabel(a.label))
+			.map(a => ({ pageIndex: a.pageIndex, label: this.cleanLabel(a.label), parsed: this.parseLabel(a.label) }));
 		let { labels, runs, conflicts } = this.labelRuns(candidates, pinned);
 		let anchorPages = new Set(pinned.map(a => a.pageIndex));
 		let agree = 0;

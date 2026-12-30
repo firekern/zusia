@@ -116,7 +116,7 @@ Zusia = {
 	TEXT_CACHE_CHARS: 20e6,
 	// Raise when structure.json, the text files or their markers change shape: every
 	// text file's stamp carries it, so all of them are written again.
-	MAP_VERSION: 1,
+	MAP_VERSION: 2,
 	// Raise when cache/pages.json changes shape; an older one is extracted again.
 	PAGES_VERSION: 1,
 	// From this many PDF pages on, the text goes into section files under text/, so no

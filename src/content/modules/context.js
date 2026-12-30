@@ -48,6 +48,12 @@ Object.assign(Zusia, {
 		}
 	},
 
+	// Off, no text, outline or picture of the paper leaves the computer: only its metadata,
+	// abstract and annotations, beside what the user writes and what was already said.
+	sendingFullText() {
+		return this.getPref("fullText") !== false;
+	},
+
 	// `focus` lists the 0-based PDF pages the user is looking at (selection, page on
 	// screen); `reader` is the open reader, whose page labels and outline the reading map
 	// prefers. A file is rewritten only when its content changed, so a question about a
@@ -88,7 +94,7 @@ Object.assign(Zusia, {
 			await OS.File.remove(paperPath);
 		}
 
-		let fullText = this.getPref("fullText") === false ? { status: "off" } : await this.loadFullText(attachmentItem, dir);
+		let fullText = this.sendingFullText() ? await this.loadFullText(attachmentItem, dir) : { status: "off" };
 		let structure = null;
 		if (fullText.status === "ok") {
 			// EPUBs and web pages come as one page, with no folios or page numbers to map.
@@ -97,6 +103,12 @@ Object.assign(Zusia, {
 		}
 		else {
 			await this.removeTextFiles(dir);
+			if (fullText.status === "off") {
+				await this.removePaperCopies(dir);
+				// Kept in memory, the text would come back on without its copy in cache/, which
+				// the section summaries read.
+				this._fullTexts.delete(attachmentItem?.id);
+			}
 		}
 
 		let annotations = "";
@@ -105,8 +117,9 @@ Object.assign(Zusia, {
 			if (items.length) {
 				let parts = items.map((a) => {
 					let head = "- [" + (a.annotationType || "note") + "]";
-					if (a.annotationPageLabel) {
-						head += " p." + a.annotationPageLabel;
+					let label = ZusiaMap.cleanLabel(a.annotationPageLabel);
+					if (label) {
+						head += " p." + label;
 					}
 					let pieces = [];
 					if (a.annotationText) {
@@ -360,7 +373,7 @@ Object.assign(Zusia, {
 		let structure = files && files.structure;
 		let parts = [];
 		if (full.status === "off") {
-			parts.push("the user turned off sending the full text in Zusia's settings, so only the " +
+			parts.push("the user turned off sending the full text in Zusia's settings, so of the document only the " +
 				"metadata, abstract and annotations are available");
 		}
 		else if (full.status !== "ok") {

@@ -347,7 +347,7 @@ test("prompt order per backend: map, memory, turns, then the question; Antigravi
 				"Where we are: page 41 (printed 18), in 2.3 Convolution", "Earlier question", question, "[Context for this question:", "(Zusia:"]);
 			assert.doesNotMatch(prompt, /<paper_fulltext>|<focus_page>/, "Claude and Codex read the pages themselves");
 		}
-		assert.match(prompt, /the user is viewing PDF page 41 \(printed 18\), in section 2\.3 Convolution/);
+		assert.match(prompt, /the user is viewing PDF page 41 \(printed 18\), in section 2\.3 “Convolution”/);
 	}
 });
 
@@ -382,7 +382,7 @@ test("context note: the PDF page with its printed number, section and file, and 
 	files.query = "What does page 18 say, and pagina 19? Not p. 999.";
 	const note = env.plugin.contextNote(files);
 	const file = files.structure.files.find(f => f.start <= 40 && 40 <= f.end).name;
-	assert.ok(note.includes("the user is viewing PDF page 41 (printed 18), in section 2.3 Convolution, file text/" + file), note);
+	assert.ok(note.includes("the user is viewing PDF page 41 (printed 18), in section 2.3 “Convolution”, file text/" + file), note);
 	assert.ok(note.includes("\"page 18\" in the question means PDF page 41 (printed 18)"));
 	assert.ok(note.includes("\"page 19\" in the question means PDF page 42 (printed 19)"));
 	assert.doesNotMatch(note, /page 999"/, "a number no page carries is left alone");

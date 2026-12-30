@@ -174,7 +174,7 @@ Object.assign(Zusia, {
 		}
 		pending.selection = {
 			text: String(live.text).trim(),
-			pageLabel: live.pageLabel || "",
+			pageLabel: ZusiaMap.cleanLabel(live.pageLabel),
 			position: live.position || null,
 			attachmentID: reader.itemID,
 		};
@@ -196,6 +196,9 @@ Object.assign(Zusia, {
 			// question with the passage it now carries.
 			question = this.attachLiveSelection(pending, question, onScreen ? reader : null);
 			let selection = pending.selection;
+			if (selection) {
+				selection.pageLabel = ZusiaMap.cleanLabel(selection.pageLabel);
+			}
 			let selectedPage = selection && selection.position ? selection.position.pageIndex : null;
 			let files = await this.exportContext(this.withOpenAttachment(ctx, reader),
 				{ focus: [selectedPage, currentPage].filter(Number.isInteger), reader });
@@ -205,7 +208,8 @@ Object.assign(Zusia, {
 			files.selectionText = selection ? selection.text || "" : "";
 			let located = [files.selectedPage, files.currentPage].filter(Number.isInteger);
 			Object.assign(files, await this.locateInText(ctx.dir, files, located));
-			if (this.readsPageImages(backend) && reader && located.length) {
+			// A scan has no text to send, and its pages are then what the assistant can read.
+			if (this.readsPageImages(backend) && this.sendingFullText() && reader && located.length) {
 				try {
 					files.pageImages = await this.pageImages(ctx.dir, reader, this.imagedPages(files),
 						await this.fileStamp(this.withOpenAttachment(ctx, reader).attachmentItem), win.document);
