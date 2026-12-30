@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { loadPlugin, openChat, render } from "./load-plugin.mjs";
 
 const PREFIX = "extensions.zusia.";
@@ -88,4 +89,55 @@ test("Back keeps the keyboard in the chat when the reference it came from is gon
 	back.click();
 	assert.equal(back.hidden, true);
 	assert.equal(document.activeElement, view.input, "a hidden button cannot hold the focus");
+});
+
+test("announce speaks through one hidden live region, which outlives the messages and takes no room", () => {
+	const env = chat();
+	const { plugin, root, view, document } = env;
+	const regions = root.querySelectorAll(".zs-announcer");
+	assert.equal(regions.length, 1);
+	const [region] = regions;
+	assert.equal(region.getAttribute("role"), "status");
+	assert.equal(region.getAttribute("aria-live"), "polite");
+	assert.equal(region.closest(".zs-log"), null);
+	plugin.announce(root, "Claude is answering");
+	plugin.renderMessages(view, THEOREM);
+	assert.equal(root.querySelector(".zs-announcer"), region, "the messages are drawn again, the region is not");
+	assert.equal(region.textContent, "Claude is answering");
+
+	// Out of the flow, so neither the column's gap nor its height counts it, and not
+	// display: none or visibility: hidden, which screen readers skip.
+	const css = readFileSync(new URL("../src/content/styles/base.css", import.meta.url), "utf8").replace(/\/\*[^]*?\*\//g, "");
+	const rule = /\.zs-announcer\s*\{([^}]*)\}/.exec(css)[1];
+	assert.match(rule, /position:\s*absolute/);
+	assert.match(rule, /clip-path:\s*inset\(50%\)/);
+	assert.doesNotMatch(rule, /display:|visibility:/);
+
+	// Settings and the panels share these helpers and have no region.
+	plugin.announce(document.createElement("div"), "nobody hears this");
+});
+
+test("the same announcement twice in a row is spoken twice", () => {
+	const { plugin, root } = chat();
+	const region = root.querySelector(".zs-announcer");
+	const heard = [];
+	for (let i = 0; i < 3; i++) {
+		plugin.announce(root, "Answer finished");
+		heard.push(region.textContent);
+	}
+	assert.equal(heard[0], "Answer finished");
+	assert.deepEqual(heard.map(text => text.trim()), ["Answer finished", "Answer finished", "Answer finished"]);
+	// A live region speaks when its text changes.
+	assert.notEqual(heard[1], heard[0]);
+	assert.notEqual(heard[2], heard[1]);
+	plugin.announce(root, "Stopped");
+	assert.equal(region.textContent, "Stopped");
+});
+
+test("the conversation is not a live region: a streamed answer would be read out word by word", () => {
+	const { root } = chat();
+	for (let node = root.querySelector(".zs-log"); node; node = node.parentElement) {
+		assert.equal(node.hasAttribute("aria-live"), false, node.className);
+		assert.doesNotMatch(node.getAttribute("role") || "", /^(log|status|alert|timer|marquee)$/);
+	}
 });

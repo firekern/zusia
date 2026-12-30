@@ -87,6 +87,15 @@ Object.assign(Zusia, {
 		});
 	},
 
+	// Says `text` to a screen reader, through the chat's live region. Nothing where there is none.
+	announce(root, text) {
+		let region = root.querySelector(".zs-announcer");
+		if (region) {
+			// Spoken when its text changes: said again, it ends in a space nobody hears.
+			region.textContent = region.textContent === text ? text + "\u00a0" : text;
+		}
+	},
+
 	// A sheet over the chat (Clarifications, Reading memory): one at a time, closed by its
 	// button or Escape. The caller fills `body` and may add to `head`.
 	openPanel(root, { label, icon, className = "" }) {

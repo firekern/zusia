@@ -182,7 +182,12 @@ Object.assign(Zusia, {
 		});
 		runtime.append(state, refresh);
 		composer.append(context, runtime, attachments, input, controls);
-		root.append(header, paperCard, logWrap, quick, composer);
+		// Outside the log, which every render empties, and instead of making the log itself a
+		// live region: an answer being written would be read out token by token.
+		let announcer = this.el(doc, "div", "zs-announcer");
+		announcer.setAttribute("role", "status");
+		announcer.setAttribute("aria-live", "polite");
+		root.append(header, paperCard, logWrap, quick, composer, announcer);
 		root.addEventListener("keydown", event => this.handleShortcut(root, event));
 		// A sheet or the wizard lies over the chat and needs room even when the chat is
 		// short. Marked with a class, since Zotero 7's Gecko has no :has() to ask with.
