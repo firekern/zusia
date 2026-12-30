@@ -428,7 +428,8 @@ Object.assign(Zusia, {
 		// Whole question/answer pairs, newest first; never construct orphan tool turns.
 		for (let i = history.length - 1; i >= 1; i--) {
 			if (history[i].role !== "assistant" || history[i - 1].role !== "user") continue;
-			let pair = history.slice(i - 1, i + 1).map(m => ({ role: m.role, content: m.text || "" }));
+			let pair = history.slice(i - 1, i + 1).map(m => ({ role: m.role, content: (m.text || "") +
+				(m.role === "assistant" && this.cutShort(m) ? "\n\n[This answer was " + this.cutShort(m) + ".]" : "") }));
 			let size = this.apiInputSize(pair);
 			if (size > historyBudget) break;
 			recent.unshift(...pair);

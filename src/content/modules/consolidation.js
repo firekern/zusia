@@ -83,7 +83,16 @@ Object.assign(Zusia, {
 		if (backend !== "agy") {
 			return cap;
 		}
-		return Math.max(this.JOB_MIN_INPUT_CHARS, Math.min(cap, this.inlineFullTextBudget() - fixed - 200));
+		return Math.max(0, Math.min(cap, this.inlineFullTextBudget() - fixed - 200));
+	},
+
+	// What is left, beside the instructions, for the memory and the section list that
+	// orient an update and for its turns: tokens for an API, characters inline for agy.
+	jobRoom(backend, config = null) {
+		if (config) {
+			return Math.max(0, config.contextTokens - config.outputTokens - 3000);
+		}
+		return backend === "agy" ? this.inlineFullTextBudget() - 3000 : Infinity;
 	},
 
 	// The messages one consolidation reads from chat index `from` on: each cleaned and cut,
@@ -105,7 +114,7 @@ Object.assign(Zusia, {
 			if (messages.length && total + text.length + this.TURN_MARKER_CHARS > maxChars) {
 				break;
 			}
-			messages.push({ index: i, role: history[i].role, text, page: history[i].page ?? null });
+			messages.push({ index: i, role: history[i].role, speaker: this.speaker(history[i]), text, page: history[i].page ?? null });
 			total += text.length + this.TURN_MARKER_CHARS;
 		}
 		while (messages.length && messages[messages.length - 1].role !== "assistant") {
@@ -118,12 +127,12 @@ Object.assign(Zusia, {
 		return { messages, through, more: history.slice(through + 1).some(m => m.role === "assistant") };
 	},
 
-	consolidationPrompt(memory, progress, structure, batch, config = null) {
-		let turns = batch.messages.map(m => "#" + m.index + " " + (m.role === "user" ? "User" : "Assistant") +
+	consolidationPrompt(memory, progress, structure, batch, room = Infinity) {
+		let turns = batch.messages.map(m => "#" + m.index + " " + m.speaker +
 			(m.role === "user" && m.page ? " (on " + this.pdfPageName(m.page - 1, structure) + ")" : "") + ": " + m.text).join("\n\n");
 		// Bound orientation as well as turns: a full memory/map must still fit
-		// beside the task instructions on the smallest supported native context.
-		let room = config ? Math.max(0, config.contextTokens - config.outputTokens - 3000) : Infinity;
+		// beside the task instructions on the smallest supported native context, and in
+		// agy's inline budget on Windows.
 		let memoryChars = Math.min(ZusiaMap.MEMORY_PROMPT_CHARS, Math.floor(room / 6));
 		let sections = structure && structure.outlineMethod !== "chunks"
 			? ZusiaMap.renderMap(structure, structure.outline, progress, { maxChars: Math.min(2000, Math.floor(room / 12)), files: [] })
@@ -166,12 +175,14 @@ Object.assign(Zusia, {
 		if (!backend || !this.consolidating()) {
 			return null;
 		}
-		let memory = await this.loadMemory(dir);
+		// Read together: a chat swapped in between would be counted against the memory of
+		// the one before.
+		let [memory, current] = await this.withDirLock(dir, async () => [await this.loadMemory(dir), await this.loadHistory(dir)]);
 		let owed = archive ? memory.pendingArchives.find(a => a.file === archive) : null;
 		if (archive && !owed) {
 			return null;
 		}
-		let history = archive ? await this.readJSON(OS.Path.join(dir, archive), null) : await this.loadHistory(dir);
+		let history = archive ? await this.readJSON(OS.Path.join(dir, archive), null) : current;
 		if (!history) {
 			this.log("The put-away chat " + archive + " is gone; it is no longer folded into the memory");
 			await this.updateMemory(dir, current => Object.assign({}, current, { pendingArchives: current.pendingArchives.filter(a => a.file !== archive) }));
@@ -188,12 +199,13 @@ Object.assign(Zusia, {
 			return null;
 		}
 		let build = config => {
-			let fixed = this.consolidationPrompt(memory, progress, structure, { messages: [] }, config);
+			let room = this.jobRoom(backend, config);
+			let fixed = this.consolidationPrompt(memory, progress, structure, { messages: [] }, room);
 			// `batch` stays the one found above when nothing fits: the failure is recorded against it.
 			let fitted = this.consolidationBatch(history, from, this.jobInputChars(backend, this.CONSOLIDATE_INPUT_CHARS, fixed, config));
 			if (!fitted) throw new Error("The context budget is full. Reduce the output budget to leave room for a memory update.");
 			batch = fitted;
-			return this.consolidationPrompt(memory, progress, structure, batch, config);
+			return this.consolidationPrompt(memory, progress, structure, batch, room);
 		};
 		let result = await this.runBackgroundCall(backend, this.isAPIBackend(backend) ? build : build(null), job);
 		if (job?.cancelled || result.cancelled) {
@@ -208,7 +220,7 @@ Object.assign(Zusia, {
 				if (archive) {
 					this._archiveFailed.add(dir + "\n" + archive);
 				}
-				else {
+				else if ((await this.loadMemory(dir)).epoch === memory.epoch) {
 					this._memoryFailed.set(dir, batch.through + 1);
 				}
 			}
@@ -216,9 +228,6 @@ Object.assign(Zusia, {
 		}
 		if (archive) {
 			this._archiveFailed.delete(dir + "\n" + archive);
-		}
-		else {
-			this._memoryFailed.delete(dir);
 		}
 		// A preference may cite only a user message the model was shown.
 		let shown = [];
@@ -229,11 +238,20 @@ Object.assign(Zusia, {
 		// resolves it.
 		let read = new Map(memory.items.map(item => [item.id, item.text]));
 		let rejected = [];
-		let dropped = false;
-		await this.updateMemory(dir, (current) => {
+		let dropped = "";
+		await this.updateMemory(dir, async (current) => {
 			if (current.generation !== memory.generation) {
-				dropped = true;
+				dropped = "the memory was reset while it ran";
 				return current;
+			}
+			let sameChat = current.epoch === memory.epoch;
+			if (!archive && sameChat) {
+				// Retry replaces the last exchange: what was read of it no longer holds.
+				let last = (await this.loadHistory(dir))[batch.through];
+				if (!last || last.ts !== history[batch.through].ts || last.text !== history[batch.through].text) {
+					dropped = "an answer it read was replaced while it ran";
+					return current;
+				}
 			}
 			let untouched = id => current.items.some(item => item.id === id && item.text === read.get(id));
 			let checked = Object.assign({}, patch);
@@ -251,18 +269,21 @@ Object.assign(Zusia, {
 			});
 			rejected.push(...applied.rejected);
 			let next = applied.memory;
-			if (archive) {
+			if (archive || !sameChat) {
+				// The chat was put away while the call ran: what it read of it is owed no more.
+				let read = archive ? a => a.file === archive : a => a.epoch === memory.epoch;
 				next.pendingArchives = batch.more
-					? current.pendingArchives.map(a => (a.file === archive ? Object.assign({}, a, { from: batch.through + 1 }) : a))
-					: current.pendingArchives.filter(a => a.file !== archive);
+					? current.pendingArchives.map(a => (read(a) ? Object.assign({}, a, { from: batch.through + 1 }) : a))
+					: current.pendingArchives.filter(a => !read(a));
 			}
-			else if (current.epoch === memory.epoch && batch.through > current.coveredThrough) {
-				next.coveredThrough = batch.through;
+			else {
+				next.coveredThrough = Math.max(batch.through, current.coveredThrough);
+				this._memoryFailed.delete(dir);
 			}
 			return next;
 		});
 		if (dropped) {
-			this.log("Memory update dropped: the memory was reset while it ran");
+			this.log("Memory update dropped: " + dropped);
 			return { called: true };
 		}
 		if (rejected.length) {
@@ -274,25 +295,16 @@ Object.assign(Zusia, {
 		return { called: true };
 	},
 
-	// New chat and a restored chat start a new epoch with nothing covered. The chat put
-	// away (`archived`, its file) is owed to the memory from where the memory had got to,
-	// noted in memory.json before it is queued; a `restored` chat is the current one again,
-	// so no longer owed. Failures of the chat before no longer hold the counts back.
-	async startMemoryEpoch(dir, history, archived, { restored = null } = {}) {
-		let owe = false;
-		await this.updateMemory(dir, (memory) => {
-			let from = memory.coveredThrough + 1;
-			let pendingArchives = memory.pendingArchives.filter(a => a.file !== restored && a.file !== archived);
-			owe = !!archived && this.memoryJobsAvailable() && history.slice(from).some(m => m.role === "assistant");
-			if (owe) {
-				pendingArchives.push({ file: archived, from });
-			}
-			return Object.assign({}, memory, { coveredThrough: -1, epoch: memory.epoch + 1, pendingArchives });
-		});
-		this._memoryFailed.delete(dir);
-		if (owe) {
-			this.queueConsolidation(dir, { archive: archived });
+	// The memory as a new or a restored chat finds it: a new epoch with nothing covered.
+	// The chat put away (`archived`, its file) is owed to the memory from where the memory
+	// had got to; a `restored` chat is the current one again, so no longer owed.
+	nextMemoryEpoch(memory, history, archived, restored) {
+		let from = memory.coveredThrough + 1;
+		let pendingArchives = memory.pendingArchives.filter(a => a.file !== restored);
+		if (archived && this.memoryJobsAvailable() && history.slice(from).some(m => m.role === "assistant")) {
+			pendingArchives.push({ file: archived, from, epoch: memory.epoch });
 		}
+		return Object.assign({}, memory, { coveredThrough: -1, epoch: memory.epoch + 1, pendingArchives });
 	},
 
 	// The sidebar moved to another paper or closed.
@@ -460,7 +472,6 @@ Object.assign(Zusia, {
 			this.contextBlock("section_gists", text)
 		);
 		let text = parts.map(p => "- " + ZusiaMap.entryTitle(p.entry) + ": " + p.text.replace(/\s+/g, " ")).join("\n");
-		if (!this.isAPIBackend(backend)) return frame(text);
 		let cut = "\n[Further section summaries are left out to fit the context budget.]";
 		let limit = this.gistInputChars(backend, frame(cut), config);
 		return frame(text.length > limit ? text.slice(0, limit) + cut : text);

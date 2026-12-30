@@ -14,7 +14,7 @@ Object.assign(Zusia, {
 		for (let n = 2; await OS.File.exists(OS.Path.join(dir, name)); n++) {
 			name = "chat-" + stamp + "-" + n + ".json";
 		}
-		await Zotero.File.putContentsAsync(OS.Path.join(dir, name), JSON.stringify(history, null, 2));
+		await this.writeAtomic(OS.Path.join(dir, name), JSON.stringify(history, null, 2));
 		return name;
 	},
 
@@ -54,11 +54,7 @@ Object.assign(Zusia, {
 		if (!view || this._pending.has(view.ctx.dir)) {
 			return;
 		}
-		let history = await this.loadHistory(view.ctx.dir);
-		let archived = await this.archiveHistory(view.ctx.dir, history);
-		await this.saveHistory(view.ctx.dir, []);
-		await this.saveSessions(view.ctx.dir, {});
-		await this.startMemoryEpoch(view.ctx.dir, history, archived);
+		await this.swapChat(view.ctx.dir);
 		this.renderMessages(view, []);
 		view.input.focus();
 	},
@@ -68,26 +64,56 @@ Object.assign(Zusia, {
 		if (!view || this._pending.has(view.ctx.dir)) {
 			return;
 		}
-		let restored = JSON.parse(await Zotero.File.getContentsAsync(archive.path));
-		await this.swapInArchive(view.ctx.dir, archive.path, restored);
+		let restored = await this.swapChat(view.ctx.dir, archive.path);
+		if (!restored) {
+			this.appendMemo(view, this.CHAT_GONE);
+			return;
+		}
 		this.renderMessages(view, restored);
 		this.setBusy(view, false);
 	},
 
-	// Puts the current chat away and makes `restored`, read from the archive at `path`,
-	// the current one (Previous chats, or a search result in an earlier chat).
-	async swapInArchive(dir, path, restored) {
-		let replaced = await this.loadHistory(dir);
-		let archived = await this.archiveHistory(dir, replaced);
-		await this.saveHistory(dir, restored);
-		// The agents' own sessions belong to the chat being replaced; the restored
-		// chat is replayed to them as a transcript on its next question.
-		await this.saveSessions(dir, {});
-		// Whether the memory took in the restored chat before is not known, so it counts
-		// as not covered: replayed (up to MEMORY_TRANSCRIPT_CHARS), and folded in again, so
-		// a fold of it still owed is dropped.
-		await this.startMemoryEpoch(dir, replaced, archived, { restored: OS.Path.basename(path) });
-		await OS.File.remove(path);
+	CHAT_GONE: "That chat could not be opened: its file is no longer there, or is damaged.",
+
+	// Puts the current chat away and starts an empty one, or makes the archive at `path`
+	// the current one again (Previous chats, a search result, a clarification). Returns the
+	// chat now current, or null when the archive cannot be read, with nothing changed.
+	//
+	// One turn of the folder's lock, and the archive as it is on disk now: a menu may have
+	// read it long ago, or another window opened it since. chat.json is written last but
+	// for the removal: a failure before it leaves this chat current, with a copy put away,
+	// and at worst folded into the memory twice; the other way round, the memory would
+	// take the new chat's turns for ones it had read.
+	async swapChat(dir, path = null) {
+		let queue = [];
+		let chat = await this.withDirLock(dir, async () => {
+			let restored = path ? await this.readJSON(path, null) : [];
+			if (!restored) {
+				return null;
+			}
+			let replaced = await this.loadHistory(dir);
+			let archived = await this.archiveHistory(dir, replaced);
+			// The agents' own sessions belong to the chat being replaced; the restored
+			// chat is replayed to them as a transcript on its next question.
+			await this.writeAtomic(OS.Path.join(dir, "session.json"), JSON.stringify({ sessions: {} }));
+			// Whether the memory took in the restored chat before is not known, so it counts
+			// as not covered: replayed (up to MEMORY_TRANSCRIPT_CHARS), and folded in again, so
+			// a fold of it still owed is dropped.
+			let memory = this.nextMemoryEpoch(await this.loadMemory(dir), replaced, archived, path && OS.Path.basename(path));
+			await this.writeAtomic(this.memoryPath(dir), JSON.stringify(memory, null, 1));
+			// Failures of the chat before no longer hold the counts back.
+			this._memoryFailed.delete(dir);
+			queue = memory.pendingArchives.filter(a => a.file === archived);
+			await this.writeAtomic(OS.Path.join(dir, "chat.json"), JSON.stringify(restored, null, 2));
+			if (path) {
+				await OS.File.remove(path);
+			}
+			return restored;
+		});
+		for (let { file } of queue) {
+			this.queueConsolidation(dir, { archive: file });
+		}
+		return chat;
 	},
 
 	formatWhen(ts) {
@@ -113,11 +139,26 @@ Object.assign(Zusia, {
 	},
 
 	// Read and rewritten under the folder's lock, so two answers finishing together
-	// (a NEED_PAGES follow-up, a retry) cannot drop each other's messages.
-	async appendHistory(dir, messages) {
+	// (a NEED_PAGES follow-up, a retry) cannot drop each other's messages. With `replace`,
+	// the index of a question, the new exchange takes the place of that one and its answer.
+	async appendHistory(dir, messages, { replace = null } = {}) {
 		await this.withDirLock(dir, async () => {
 			let history = await this.loadHistory(dir);
-			history.push(...messages);
+			if (replace === null) {
+				history.push(...messages);
+			}
+			else {
+				// The memory first: a crash in between makes it read the old answer again,
+				// where the other order would have it never read the new one.
+				let memory = await this.loadMemory(dir);
+				if (memory.coveredThrough >= replace) {
+					await this.writeAtomic(this.memoryPath(dir), JSON.stringify(Object.assign({}, memory, { coveredThrough: replace - 1 }), null, 1));
+				}
+				if (this._memoryFailed.get(dir) > replace) {
+					this._memoryFailed.set(dir, replace);
+				}
+				history.splice(replace, 2, ...messages);
+			}
 			await this.writeAtomic(OS.Path.join(dir, "chat.json"), JSON.stringify(history, null, 2));
 		});
 	},

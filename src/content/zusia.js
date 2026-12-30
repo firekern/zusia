@@ -153,14 +153,14 @@ Zusia = {
 	GIST_INPUT_CHARS: 40000,
 	// Less of a section than this is not enough to summarise it.
 	GIST_MIN_INPUT_CHARS: 600,
-	// What a background prompt to agy leaves for its turns or section text when its
-	// instructions and memory already fill most of the inline budget (Windows: 12k).
-	JOB_MIN_INPUT_CHARS: 2000,
-	// Room for one turn's "#N Assistant (on PDF page …): " marker in a consolidation.
-	TURN_MARKER_CHARS: 60,
+	// Room for one turn's "#N User (on PDF page …): " marker in a consolidation, the longest
+	// being an answer's "(stopped by the user before the end)".
+	TURN_MARKER_CHARS: 70,
 	// A background call runs alone and in an empty folder; one that hangs is stopped so
 	// the queue moves on. A rate limit pauses every job, 15 minutes doubling up to 2 hours.
 	JOB_TIMEOUT_MS: 300000,
+	// What a stopped call gets to hand over its last words, a rate limit above all.
+	JOB_KILL_GRACE_MS: 5000,
 	JOB_BACKOFF_MS: 900000,
 	JOB_BACKOFF_MAX_MS: 7200000,
 	// An agent that waits for input it will never get (a CLI started without its ACP
@@ -451,6 +451,7 @@ Zusia = {
 	_gistFailed: new Set(),
 	IMAGE_TYPES: { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" },
 	MAX_IMAGES: 6,
+	MAX_IMAGE_BYTES: 10 * 1024 * 1024,
 	ATTACH_KEY: "I",
 	// The live view behind each rendered .zs-root.
 	_views: new WeakMap(),

@@ -170,6 +170,19 @@ Object.assign(Zusia, {
 	// said. Only past MEMORY_TRANSCRIPT_CHARS (jobs failing or paused, a restored chat)
 	// are the oldest left out, and the prompt says so. Without background memory the chat
 	// is cut to its last 20 messages and 30k chars.
+	// Who wrote a message, wherever the chat is read again. An answer that is not whole says
+	// so: half a derivation would otherwise pass for all the assistant had to say.
+	speaker(message) {
+		if (message.role === "user") {
+			return "User";
+		}
+		return "Assistant" + (this.cutShort(message) ? " (" + this.cutShort(message) + ")" : "");
+	},
+
+	cutShort(message) {
+		return message.stopped ? "stopped by the user before the end" : message.truncated || message.incomplete ? "cut off before the end" : "";
+	},
+
 	transcriptFor(history, session, memory = null) {
 		let seen = session ? session.seen || 0 : 0;
 		let background = this.memoryJobsAvailable();
@@ -189,7 +202,7 @@ Object.assign(Zusia, {
 		if (!unseen.length) {
 			return "";
 		}
-		let lines = unseen.map(m => (m.role === "user" ? "User: " : "Assistant: ") + m.text +
+		let lines = unseen.map(m => this.speaker(m) + ": " + m.text +
 			(m.images && m.images.length ? " [attached " + m.images.length + " image" + (m.images.length > 1 ? "s" : "") + "]" : ""));
 		let transcript = lines.join("\n\n");
 		if (background && transcript.length > this.MEMORY_TRANSCRIPT_CHARS) {

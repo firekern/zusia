@@ -165,35 +165,50 @@ Object.assign(Zusia, {
 		finally { if (job) job.proc = null; }
 	},
 
-	// A call that hangs is killed at JOB_TIMEOUT_MS so the queue moves on, and its folder is
-	// removed whatever happened. `run` gets the folder and a spawn hook, and returns {text,
-	// error, rateLimited}.
+	// A call that hangs is given up at JOB_TIMEOUT_MS so the queue moves on, wherever it
+	// hangs: looking for the program, starting it, answering, or ignoring the kill. Its
+	// folder is removed whatever happened. `run` gets the folder and a spawn hook, and
+	// returns {text, error, rateLimited}.
 	async runJob(job, run) {
-		let cwd = await this.makeJobDir();
+		let cwd = null;
 		let proc = null;
 		let finished = false;
 		let timedOut = false;
-		Zotero.Promise.delay(this.JOB_TIMEOUT_MS).then(() => {
-			if (!finished && proc) {
-				timedOut = true;
-				proc.kill();
-			}
-		});
 		let onSpawn = (p) => {
 			proc = p;
-			if (job) {
+			if (job && !finished) {
 				job.proc = p;
-				if (job.cancelled) {
-					p.kill();
-				}
+			}
+			if (timedOut || job?.cancelled) {
+				p.kill();
 			}
 		};
+		let call = (async () => {
+			cwd = await this.makeJobDir();
+			return run({ cwd, onSpawn });
+		})();
+		call.catch((e) => {
+			if (finished) {
+				this.logError("a memory job given up on", e);
+			}
+		});
+		let deadline = Zotero.Promise.delay(this.JOB_TIMEOUT_MS).then(async () => {
+			if (finished) {
+				return null;
+			}
+			timedOut = true;
+			if (proc) {
+				proc.kill();
+				await Zotero.Promise.delay(this.JOB_KILL_GRACE_MS);
+			}
+			return null;
+		});
 		try {
-			let result = await run({ cwd, onSpawn });
+			let result = await Promise.race([call, deadline]);
 			// A CLI that keeps retrying a rate limit is the usual one to hang, and what it wrote
 			// before the kill says so: the jobs then pause instead of failing the batch.
 			if (timedOut) {
-				return { text: "", error: "no answer within " + Math.round(this.JOB_TIMEOUT_MS / 60000) + " minutes", rateLimited: result.rateLimited };
+				return { text: "", error: "no answer within " + Math.round(this.JOB_TIMEOUT_MS / 60000) + " minutes", rateLimited: !!result?.rateLimited };
 			}
 			return result;
 		}
@@ -205,7 +220,9 @@ Object.assign(Zusia, {
 			// A just-stopped CLI can still hold the folder on Windows; the call's outcome
 			// (a rate limit above all) matters more than a leftover empty folder.
 			try {
-				await OS.File.removeDir(cwd);
+				if (cwd) {
+					await OS.File.removeDir(cwd);
+				}
 			}
 			catch (e) {
 				this.logError("removing a job folder", e);
@@ -216,17 +233,10 @@ Object.assign(Zusia, {
 	// One prompt on stdin, no session, in an empty folder. A CLI that cannot be found or
 	// started is an error like one that answered nothing, so the failure counts apply.
 	async runCliBackground(backend, prompt, job) {
-		let command;
-		try {
-			command = await this.findBinary(backend);
-		}
-		catch (e) {
-			this.logError("starting a memory job", e);
-			return { text: "", error: e.message, rateLimited: false };
-		}
 		return this.runJob(job, async ({ cwd, onSpawn }) => {
 			let run;
 			try {
+				let command = await this.findBinary(backend);
 				run = await this.runProcess(command, this.backgroundArgs(backend), cwd, null, onSpawn, prompt);
 			}
 			catch (e) {

@@ -1026,6 +1026,8 @@ test("triggers: after a failure, leaving the paper or a new chapter calls again 
 	const missing = loadPlugin();
 	missing.plugin.runBackgroundCall = missing.runBackgroundCall;
 	missing.plugin.findBinary = async () => { throw new Error("Could not find the 'claude' command."); };
+	missing.plugin.makeJobDir = async () => "/tmp/job";
+	missing.window.ChromeUtils.importESModule().OS.File.removeDir = async () => {};
 	missing.files.set("/d/chat.json", JSON.stringify(turns(5)));
 	let logged = 0;
 	missing.plugin.logError = () => { logged++; };

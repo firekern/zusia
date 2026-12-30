@@ -1,27 +1,26 @@
 "use strict";
 
 Object.assign(Zusia, {
-	// Replaces the last answer: drop it and its question, then ask again.
+	// Asks the last question again. Its exchange leaves the screen, not the disk: it is
+	// replaced once there is a new answer, so one that fails or is stopped loses nothing.
 	async retry(view, index) {
-		if (this._pending.has(view.ctx.dir)) {
+		let { dir } = view.ctx;
+		let history = await this.loadHistory(dir);
+		// Checked after the read: a second click got here while the first was reading.
+		if (this._pending.has(dir)) {
 			return;
 		}
-		let history = await this.loadHistory(view.ctx.dir);
-		let asked = history[index - 1] && history[index - 1].role === "user" ? history[index - 1] : null;
-		if (!asked || this.needsAPIModel(view)) {
+		let asked = history[index - 1];
+		if (index !== history.length - 1 || asked?.role !== "user") {
+			// The chat went on in another window: this is no longer its last answer.
+			this.renderMessages(view, history);
 			return;
 		}
-		let question = asked.text;
-		let images = this.imagePaths(view.ctx.dir, asked);
-		let kept = history.slice(0, index - 1);
-		await this.saveHistory(view.ctx.dir, kept);
-		let sessions = await this.loadSessions(view.ctx.dir);
-		for (let session of Object.values(sessions)) {
-			session.seen = Math.min(session.seen || 0, kept.length);
+		if (this.needsAPIModel(view)) {
+			return;
 		}
-		await this.saveSessions(view.ctx.dir, sessions);
-		this.renderMessages(view, kept);
-		this.startRequest(view, question, images, asked.modes || []);
+		this.renderMessages(view, history.slice(0, index - 1));
+		this.startRequest(view, asked.text, this.imagePaths(dir, asked), asked.modes || [], { replace: index - 1 });
 	},
 
 	async showPending(view, pending) {
@@ -120,32 +119,46 @@ Object.assign(Zusia, {
 
 		let history = await this.loadHistory(view.ctx.dir);
 		this.renderMessages(view, history);
-		if (result.cancelled && !view.input.value.trim()) {
-			// Nothing was answered: give the question back so it can be edited and resent.
-			this.editPrompt(view, pending.question, pending.images);
+		// Saved with half an answer, or asked again with Retry: the question is in the chat.
+		let stored = result.saved || pending.replace != null;
+		if (!stored && (result.error || result.cancelled && this.canSend(view))) {
+			logEl.querySelector(".zs-empty")?.remove();
+			this.appendUser(view, pending.question, pending.images, pending.modes);
+		}
+		if (result.cancelled && !stored) {
+			if (this.canSend(view)) {
+				// The message box holds something new already.
+				this.appendError(view, "This question is not saved in the chat. Ask it again, or copy what you need of it.",
+					{ title: "Stopped before an answer", retry: () => this.askAgain(view, pending) });
+			}
+			else {
+				// Nothing was answered: give the question back so it can be edited and resent.
+				this.editPrompt(view, pending.question, pending.images);
+			}
 		}
 		if (result.error) {
 			let diagnostic = result.diagnostic;
-			logEl.querySelector(".zs-empty")?.remove();
-			this.appendUser(view, pending.question, pending.images, pending.modes);
-			if (result.partialText) this.appendAssistant(view, { text: result.partialText, incomplete: true });
+			if (result.partialText && !result.saved) this.appendAssistant(view, { text: result.partialText, incomplete: true });
 			this.appendError(view, result.error + (diagnostic?.help ? "\n\n" + diagnostic.help : ""), {
 				title: diagnostic?.title || label + " could not answer",
 				expanded: this.isAPIBackend(pending.backend),
 				recovery: diagnostic?.action === "settings" ? { label: diagnostic.actionLabel, run: () => this.openSettings() } : null,
-				retry: () => {
-					// The question is only on screen so far: keep it there when nothing can be sent.
-					if (this.needsAPIModel(view)) {
-						return;
-					}
-					logEl.querySelectorAll(".zs-error").forEach(n => n.remove());
-					this.renderMessages(view, history);
-					this.startRequest(view, pending.question, pending.images, pending.modes);
-				},
+				retry: () => (stored ? this.retry(view, history.length - 1) : this.askAgain(view, pending)),
 			});
 		}
 		this.setBusy(view, false);
 		view.input.focus();
+	},
+
+	// A question that is only on screen, sent again on the chat as it is by now. It stays
+	// there when nothing can be sent.
+	async askAgain(view, pending) {
+		let history = await this.loadHistory(view.ctx.dir);
+		if (this._pending.has(view.ctx.dir) || this.needsAPIModel(view)) {
+			return;
+		}
+		this.renderMessages(view, history);
+		this.startRequest(view, pending.question, pending.images, pending.modes, { selection: pending.selection });
 	},
 
 	// Claude Code's Read and Codex's image viewer open a PNG in the paper folder. Antigravity
@@ -182,9 +195,15 @@ Object.assign(Zusia, {
 		return pending.question;
 	},
 
+	// Resolves to {} once the answer is saved, {cancelled} when Stop came before any of it,
+	// or {error, diagnostic, partialText, saved}: `saved` when the exchange is in the chat
+	// all the same, with the part of the answer there was. `pending.replace` is the index of
+	// the question a Retry asks again.
 	async ask(ctx, question, pending) {
-		let { backend } = pending;
+		let { backend, replace = null } = pending;
 		let label = this.BACKENDS[backend].label;
+		let answer = "";
+		let saved = false;
 		try {
 			pending.progress({ status: "reading the paper" });
 			let win = Zotero.getMainWindow();
@@ -232,8 +251,12 @@ Object.assign(Zusia, {
 			if (files.gists && files.structure && this.isPaged(files)) {
 				this.queueMissingGists(ctx.dir, files.structure, files.fullText.pages, files.progress, files.gists);
 			}
-			let history = await this.loadHistory(ctx.dir);
+			let stored = await this.loadHistory(ctx.dir);
+			let history = replace === null ? stored : stored.slice(0, replace);
 			let sessions = await this.loadSessions(ctx.dir);
+			for (let known of Object.values(sessions)) {
+				known.seen = Math.min(known.seen || 0, history.length);
+			}
 			let session = this.isAPIBackend(backend) ? null : sessions[backend] || null;
 			// An edited prompt, style or language starts a new session and the chat so far is
 			// replayed into it: Codex and Antigravity never see the edit otherwise, and a resumed
@@ -301,8 +324,16 @@ Object.assign(Zusia, {
 				result = { text: pending.partial.trim(), sessionId: result.sessionId, stopped: true };
 			}
 			else if (!result.text) {
-				return { error: result.error || label + " returned no text.", diagnostic: result.diagnostic, partialText: result.partialText };
+				let partial = (result.partialText || "").trim();
+				if (!partial) {
+					return { error: result.error || label + " returned no text.", diagnostic: result.diagnostic };
+				}
+				result = Object.assign({}, result, { text: partial, incomplete: true });
 			}
+			answer = result.text;
+			// Half an answer does not take the place of a whole one: it goes after it.
+			let whole = replace !== null && !this.cutShort(stored[replace + 1]);
+			let at = replace === null || (whole && (result.stopped || result.incomplete)) ? null : replace;
 			let turnPage = Number.isInteger(files.currentPage) ? files.currentPage : files.selectedPage;
 			// The PDF page the question was asked on, 1-based like the markers, which the
 			// memory's items cite.
@@ -311,8 +342,11 @@ Object.assign(Zusia, {
 					Number.isInteger(turnPage) ? { page: turnPage + 1 } : {},
 					images.length ? { images: images.map(p => p.startsWith(ctx.dir) ? p.slice(ctx.dir.length).replace(/^[\/\\]+/, "") : p) } : {},
 					pending.modes && pending.modes.length ? { modes: pending.modes } : {}),
-				Object.assign({ role: "assistant", text: result.text, ts: Date.now() }, meta, result.stopped ? { stopped: true } : result.truncated ? { truncated: true } : {}),
-			]);
+				Object.assign({ role: "assistant", text: result.text, ts: Date.now() }, meta, result.stopped ? { stopped: true } :
+					result.incomplete ? { incomplete: true } : result.truncated ? { truncated: true } : {}),
+			], { replace: at });
+			saved = true;
+			let index = at ?? stored.length;
 			if (pending.selection) {
 				try {
 					await this.appendClarification(ctx.dir, {
@@ -327,10 +361,11 @@ Object.assign(Zusia, {
 						instructions: this.sentInstructions(backend, sent.session),
 						answer: result.text,
 						stopped: !!result.stopped,
+						incomplete: !!result.incomplete,
 						backend,
 						model: pending.model || "",
 						effort: pending.effort || "",
-						messageIndex: history.length,
+						messageIndex: index,
 					});
 				}
 				catch (e) {
@@ -351,19 +386,24 @@ Object.assign(Zusia, {
 			// The answer is saved by now; a memory that cannot be scheduled must not fail it.
 			await this.scheduleConsolidation(ctx.dir, crossed ? "chapter" : "turn")
 				.catch(e => this.logError("scheduling memory consolidation", e));
-			if (result.sessionId) {
+			if (result.sessionId && !result.incomplete) {
 				// `map` is the section the session last got the whole map for.
 				let map = this.mapDue(files, sent.session, backend !== "agy") ? { section: this.mapSection(files) } : (sent.session && sent.session.map) || null;
-				sessions[backend] = { id: result.sessionId, seen: history.length + 2, prompt: this.PROMPT_VERSION,
+				// After a stopped Retry both answers stay, and this session was not shown the first.
+				sessions[backend] = { id: result.sessionId, seen: at === replace ? index + 2 : replace, prompt: this.PROMPT_VERSION,
 					promptHash, paper, map };
+			}
+			if (result.sessionId || at !== null) {
 				await this.saveSessions(ctx.dir, sessions);
 			}
 			this.refreshReadingChips(ctx.dir);
-			return {};
+			return result.incomplete ? { error: result.error || label + " stopped before the end.", diagnostic: result.diagnostic, partialText: answer, saved } : {};
 		}
 		catch (e) {
 			this.logError("ask", e);
-			return pending.cancelled ? { cancelled: true } : { error: String((e && e.message) || e) };
+			let error = String((e && e.message) || e);
+			// An answer that could not be written is still shown.
+			return pending.cancelled && !answer ? { cancelled: true } : Object.assign({ error, saved }, answer ? { partialText: answer } : {});
 		}
 		finally {
 			this._pending.delete(ctx.dir);
