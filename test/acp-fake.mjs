@@ -1,5 +1,6 @@
 // A scripted ACP agent on fake pipes, for the tests of Zusia's ACP client.
 import assert from "node:assert/strict";
+import { loadPlugin } from "./load-plugin.mjs";
 
 export const flush = () => new Promise(resolve => setImmediate(resolve));
 
@@ -112,4 +113,18 @@ export function fakeAgent({ answer = "It is the FFT.", sessionId = "s-1", auth =
 	};
 	agent.proc = proc;
 	return agent;
+}
+
+// The shipped agent, started as `fakes` in turn (one fake or a list), each in its own folder.
+export function withAgent(fakes, env = loadPlugin()) {
+	const p = env.plugin;
+	const queue = [].concat(fakes);
+	const spawned = [];
+	p.findBinary = async () => "/bin/command-code";
+	p.getDataDir = () => "/data";
+	p.spawnAgent = async (command, args, workdir) => {
+		spawned.push(workdir);
+		return queue.shift().proc;
+	};
+	return { env, p, spawned };
 }

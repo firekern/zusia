@@ -160,10 +160,11 @@ Object.assign(Zusia, {
 				await Zotero.File.createDirectoryIfMissingAsync(folder);
 			}
 			let proc = await this.spawnAgent(command, this.acpArgs(backend), cwd);
+			// The connection first: it is what closes the agent, whatever onSpawn does.
+			connection = this.createAcpConnection(proc, { label, cwd, onNotification, onRequest });
 			if (onSpawn) {
 				onSpawn(proc);
 			}
-			connection = this.createAcpConnection(proc, { label, cwd, onNotification, onRequest });
 			if (timeoutMs) {
 				// Closing kills the agent and rejects what it still owes, which ends the exchange.
 				Zotero.Promise.delay(timeoutMs).then(() => {
@@ -323,7 +324,7 @@ Object.assign(Zusia, {
 
 				let { configOptions, models } = opened;
 				this.rememberAcpConfig(backend, configOptions, models);
-				let refused = await this.applyAcpOptions(connection, sessionId, configOptions, model, effort, label, models);
+				let refused = await this.applyAcpOptions(connection, sessionId, configOptions, model, effort, label, models, onProgress);
 				if (refused) {
 					return { text: "", error: refused, ...kept() };
 				}
@@ -351,7 +352,7 @@ Object.assign(Zusia, {
 			if (!e.acpClosed) {
 				this.logError(label + " ACP", e);
 			}
-			return { text: "", error: e.message, ...kept(), partialText, resumeFailed: resumed && !partialText };
+			return { text: "", error: e.message, ...kept(), partialText, resumeFailed: resumed && !partialText && this.sessionLost(e.message) };
 		}
 	},
 
@@ -447,15 +448,24 @@ Object.assign(Zusia, {
 		throw error;
 	},
 
-	async applyAcpOptions(connection, sessionId, configOptions, model, effort, label, modelState) {
+	// Resolves to why the question cannot be asked, or null. The wrong model stops it; an
+	// effort the agent does not take only changes how long it thinks, and a step says so.
+	async applyAcpOptions(connection, sessionId, configOptions, model, effort, label, modelState, onProgress = () => {}) {
 		let current = configOptions;
+		let without = (why) => {
+			onProgress({ step: { kind: "note", target: "effort", label: "Effort “" + effort + "” not used: " + why } });
+			return null;
+		};
 		let set = async (which, value, required) => {
 			if (!value) {
 				return null;
 			}
 			let option = this.acpConfigOption(current, which);
 			let legacy = !option && which === "model" && modelState;
-			if ((!option && !legacy) || (legacy && value === legacy.currentModelId)) {
+			if (!option && !legacy) {
+				return required ? null : without(label + " has no such setting");
+			}
+			if (legacy && value === legacy.currentModelId) {
 				return null;
 			}
 			let offered = legacy
@@ -463,7 +473,7 @@ Object.assign(Zusia, {
 				: this.acpSelectValues(option).some(o => o.value === value);
 			if (!offered) {
 				let name = legacy ? "Model" : option.name || which;
-				return required ? label + " does not offer " + name + " “" + value + "”." : null;
+				return required ? label + " does not offer " + name + " “" + value + "”." : without(label + " does not offer it");
 			}
 			let result;
 			try {
@@ -472,7 +482,7 @@ Object.assign(Zusia, {
 					: await connection.request("session/set_config_option", { sessionId, configId: option.id, value });
 			}
 			catch (e) {
-				return required ? label + " could not use " + value + ": " + e.message : null;
+				return required ? label + " could not use " + value + ": " + e.message : without(e.message);
 			}
 			// A change can reshape the other options, the efforts a model offers above all.
 			current = Array.isArray(result && result.configOptions) ? result.configOptions : current;

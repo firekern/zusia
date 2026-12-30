@@ -56,7 +56,14 @@ Object.assign(Zusia, {
 			}
 		});
 		if (onSpawn) {
-			onSpawn(proc);
+			try {
+				onSpawn(proc);
+			}
+			catch (e) {
+				// Nobody else holds the process yet.
+				proc.kill();
+				throw e;
+			}
 		}
 
 		let emit = (line) => {
@@ -253,6 +260,17 @@ Object.assign(Zusia, {
 		return this.systemPrompt() + "\n\n---\n\n" + this.questionPrompt(request);
 	},
 
+	// Whether a failed resume is the session's own fault, so the question is worth asking in
+	// a new one: "No conversation found with session ID" (Claude), "no rollout found for
+	// thread id" (Codex), "failed to load conversation" (Antigravity), "Session … not found"
+	// (agents). Anything else, a rate limit or a lost network above all, would fail there
+	// too, after sending the paper and the chat all over again.
+	sessionLost(error) {
+		let what = "(session|conversation|thread|rollout)";
+		return new RegExp("\\b(no|unknown|invalid|(failed|unable) to (load|find|resume)|could not (load|find|resume))( saved)? " + what + "\\b|" +
+			"\\b" + what + "\\b.{0,80}\\b(not found|not exist|doesn't exist|no longer|expired)\\b", "i").test(error || "");
+	},
+
 	codexPrompt(request) {
 		return request.session ? this.questionPrompt(request) : this.sessionPrompt(request);
 	},
@@ -335,15 +353,15 @@ Object.assign(Zusia, {
 		await Zotero.File.putContentsAsync(this.claudeSystemPromptPath(ctx), this.systemPrompt());
 		let { stdout, stderr, exitCode } = await this.runProcess(command, args, ctx.dir, onEvent, onSpawn,
 			this.questionPrompt(request));
-		if (exitCode !== 0) {
-			return {
-				text: "",
-				error: stderr.trim() || this.parseClaudeEvents(this.parseJsonLines(stdout)).error ||
-					("claude exited with code " + exitCode),
-				resumeFailed: true,
-			};
+		let result = this.parseClaudeEvents(this.parseJsonLines(stdout));
+		if (exitCode !== 0 || result.error) {
+			let error = stderr.trim() || result.error || ("claude exited with code " + exitCode);
+			// What was streamed, not `result.text`: Claude also words its own failure ("API
+			// Error: 529 …") as a message, which is no part of an answer.
+			let partialText = text.trim();
+			return { text: "", error, partialText, resumeFailed: !partialText && this.sessionLost(error) };
 		}
-		return this.parseClaudeEvents(this.parseJsonLines(stdout));
+		return result;
 	},
 
 	parseClaudeEvents(events) {
@@ -376,10 +394,7 @@ Object.assign(Zusia, {
 		if (!textParts.length) {
 			textParts = narration;
 		}
-		if (errorText && !textParts.length) {
-			return { text: "", error: errorText, sessionId };
-		}
-		return { text: textParts.join("\n\n").trim(), sessionId };
+		return { text: textParts.join("\n\n").trim(), sessionId, ...(errorText ? { error: errorText } : {}) };
 	},
 
 	async runCodex(request) {
@@ -408,12 +423,8 @@ Object.assign(Zusia, {
 			this.codexPrompt(request));
 		let result = this.parseCodexEvents(this.parseJsonLines(stdout));
 		if (exitCode !== 0 && !result.text) {
-			return {
-				text: "",
-				error: result.error || stderr.trim() || ("codex exited with code " + exitCode),
-				sessionId: result.sessionId,
-				resumeFailed: true,
-			};
+			let error = result.error || stderr.trim() || ("codex exited with code " + exitCode);
+			return { ...result, error, resumeFailed: !result.partialText && this.sessionLost(error) };
 		}
 		return result;
 	},
@@ -424,6 +435,8 @@ Object.assign(Zusia, {
 		let sessionId = null;
 		let messages = [];
 		let errorText = "";
+		// An "error" event alone may be a reconnection Codex recovered from.
+		let failed = false;
 
 		for (let event of events) {
 			if (event.thread_id) {
@@ -434,6 +447,7 @@ Object.assign(Zusia, {
 			}
 			if (event.type === "turn.failed" && event.error) {
 				errorText = event.error.message || JSON.stringify(event.error);
+				failed = true;
 			}
 			if (event.type === "error" && event.message) {
 				errorText = event.message;
@@ -454,6 +468,9 @@ Object.assign(Zusia, {
 
 		// Codex narrates progress in intermediate messages; the last one is the answer.
 		let text = messages.length ? messages[messages.length - 1].trim() : "";
+		if (failed && text) {
+			return { text: "", error: errorText, partialText: text, sessionId };
+		}
 		return { text, error: text ? "" : errorText, sessionId };
 	},
 
@@ -553,6 +570,7 @@ Object.assign(Zusia, {
 		}
 		let error = this.agySignInHelp(stderr) || (final && final.error) || stderr.trim() ||
 			(final ? "Antigravity finished with status " + final.status + "." : "agy exited with code " + exitCode);
-		return { text: "", error, sessionId, resumeFailed: exitCode !== 0 || !final || final.status === "ERROR" };
+		let partialText = (final && final.response || "").trim();
+		return { text: "", error, sessionId, partialText, resumeFailed: !partialText && this.sessionLost(error) };
 	},
 });

@@ -231,7 +231,7 @@ Object.assign(Zusia, {
 			if (this.readsPageImages(backend) && this.sendingFullText() && reader && located.length) {
 				try {
 					files.pageImages = await this.pageImages(ctx.dir, reader, this.imagedPages(files),
-						await this.fileStamp(this.withOpenAttachment(ctx, reader).attachmentItem), win.document);
+						reader.itemID + "@" + await this.fileStamp(this.withOpenAttachment(ctx, reader).attachmentItem), win.document);
 				}
 				catch (e) {
 					// The images only help: the question goes on with the text alone.
@@ -326,6 +326,17 @@ Object.assign(Zusia, {
 			else if (!result.text) {
 				let partial = (result.partialText || "").trim();
 				if (!partial) {
+					// In words not known here, this can still be the session's fault, and it would
+					// fail every question from now on: two failures in a row give it up.
+					if (sent.session && !this.isRateLimited(result.error)) {
+						if (sent.session.failed) {
+							delete sessions[backend];
+						}
+						else {
+							sent.session.failed = true;
+						}
+						await this.saveSessions(ctx.dir, sessions);
+					}
 					return { error: result.error || label + " returned no text.", diagnostic: result.diagnostic };
 				}
 				result = Object.assign({}, result, { text: partial, incomplete: true });
