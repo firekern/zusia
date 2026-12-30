@@ -22,9 +22,9 @@ Object.assign(Zusia, {
 		let doc = root.ownerDocument;
 		let chip = this.el(doc, "span", "zs-context-chip");
 		chip.title = (info.title ? info.title + "\n" : "") +
-			(this.getPref("fullText") === false
-				? "Answers use the title, authors, abstract and your annotations, not the paper's full text"
-				: "Answers use the paper's full text, its metadata and your annotations");
+			(this.sendingFullText()
+				? "Answers use the paper's full text, its metadata and your annotations"
+				: "Of the paper, answers use the title, authors, abstract and your annotations, not the paper's full text");
 		chip.append(this.svgIcon(doc, "paper", "zs-context-icon"), this.el(doc, "span", "zs-context-label", info.label));
 		if (info.reading) {
 			chip.append(this.el(doc, "span", "zs-context-reading", info.reading));

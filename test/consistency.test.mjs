@@ -423,3 +423,22 @@ test("notes: one whose drawings cannot be saved does not stay behind half made",
 	await assert.rejects(env.plugin.saveAsNote(env.view.ctx, "Q", "```svg\n<svg viewBox='0 0 9 9'><path d='M0 0'/></svg>\n```"), /database is locked/);
 	assert.equal(erased, 1);
 });
+
+test("a finished answer leaves the reader where they were, and is announced", async () => {
+	for (const [scrollTop, kept] of [[120, true], [600, false]]) {
+		const env = chat(turns(3));
+		const asked = heldBackend(env.plugin);
+		const { logEl } = env.view;
+		// jsdom lays nothing out: a log of 1000px in a view of 400.
+		Object.defineProperties(logEl, { scrollHeight: { value: 1000 }, clientHeight: { value: 400 } });
+		env.plugin.scrollToEnd = log => { log.scrollTop = 600; };
+		env.plugin.startRequest(env.view, "Why?");
+		await settle();
+		logEl.scrollTop = scrollTop;
+		asked[0].answer({ text: "Because.", sessionId: "s" });
+		await settle();
+		assert.match(logEl.textContent, /Because\./);
+		assert.equal(logEl.scrollTop, kept ? 120 : 600);
+		assert.match(env.root.querySelector(".zs-announcer").textContent, /Claude.* has answered/);
+	}
+});

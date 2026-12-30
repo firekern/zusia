@@ -51,6 +51,8 @@ Object.assign(Zusia, {
 		this.scrollToEnd(logEl);
 		this.setBusy(view, true);
 
+		// Follow the answer only if the user has not scrolled up to read.
+		let following = () => logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 40 && this.getBehaviour().autoScroll;
 		let renderedText = null;
 		let renderTimer = null;
 		let tick = () => {
@@ -64,8 +66,7 @@ Object.assign(Zusia, {
 			if (!live.isConnected || pending.partial === renderedText) {
 				return;
 			}
-			// Keep following the answer only if the user has not scrolled up to read.
-			let atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 40;
+			let follow = following();
 			renderedText = pending.partial;
 			let next = this.el(doc, "div");
 			if (pending.partial) {
@@ -73,7 +74,7 @@ Object.assign(Zusia, {
 			}
 			this.patchChildren(content, next);
 			this.linkTheorems(logEl);
-			if (atBottom && this.getBehaviour().autoScroll) {
+			if (follow) {
 				this.scrollToEnd(logEl);
 			}
 			this.updateJump(view.root);
@@ -118,7 +119,17 @@ Object.assign(Zusia, {
 		}
 
 		let history = await this.loadHistory(view.ctx.dir);
+		let place = following() ? null : logEl.scrollTop;
 		this.renderMessages(view, history);
+		if (place !== null) {
+			// The finished answer is drawn afresh, which goes to its end: back to where they read.
+			logEl.scrollTop = place;
+			this.updateJump(view.root);
+		}
+		// An error speaks for itself, as an alert.
+		if (!result.error) {
+			this.announce(view.root, result.cancelled ? "Stopped before an answer." : label + " has answered.");
+		}
 		// Saved with half an answer, or asked again with Retry: the question is in the chat.
 		let stored = result.saved || pending.replace != null;
 		if (!stored && (result.error || result.cancelled && this.canSend(view))) {
