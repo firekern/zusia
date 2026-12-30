@@ -189,3 +189,22 @@ test("a short message has nothing to open", () => {
 	const { plugin, view } = chat();
 	assert.equal(plugin.appendUser(view, "Why?").querySelector(".zs-user-expand"), null);
 });
+
+test("the image of a question opens from the keyboard, and a reference to nothing is passed by", () => {
+	const env = chat();
+	const { plugin, root, view } = env;
+	const opened = [];
+	env.window.Zotero.launchFile = path => opened.push(path);
+	env.window.Zotero.File.pathToFileURI = path => "file://" + path;
+	plugin.appendUser(view, "What is this?", ["/tmp/x/images/a.png"]);
+	const thumb = root.querySelector(".zs-user-images .zs-thumb");
+	assert.equal(thumb.tabIndex, 0);
+	assert.equal(thumb.getAttribute("role"), "button");
+	press(env, thumb, "Enter");
+	thumb.click();
+	assert.deepEqual(opened, ["/tmp/x/images/a.png", "/tmp/x/images/a.png"]);
+
+	plugin.renderMessages(view, THEOREM);
+	assert.deepEqual([...root.querySelectorAll(".zs-ref")].map(ref => [ref.tabIndex, ref.getAttribute("aria-disabled")]),
+		[[0, "false"], [0, "false"], [-1, "true"]]);
+});

@@ -9,7 +9,7 @@
 - 🗂️ **Previous chats and Search open a chat as it is now.** Opening a search result could bring back an old copy of a chat and delete the newer one.
 - 🧠 **A background memory call that hangs no longer stops all the others** until Zotero restarts, and a chat you put away while one was running is no longer read twice.
 - 📌 **Clarifications**: *Show in the chat* finds the question even in a chat you have put away, and two saved at once no longer lose one.
-- ⌨️ **Without a mouse**: links and references in an answer, a long message that is folded, and the edge of the panel now work from the keyboard. A screen reader says when an answer is in.
+- ⌨️ **Without a mouse**: links and references in an answer, a long message that is folded, and the edge of the panel now work from the keyboard, and so do the images of a question. What has the focus is always outlined, grey and coloured text is stronger in light and dark, and a screen reader says when an answer is in.
 - 📖 **An answer that finishes while you read further up** no longer takes you to its end. While an answer is being written, a `$` inside code no longer hides the text after it.
 - 🖼️ More than six images, or one over 10 MB, are refused when you add them, with a line that says so.
 - 🔌 **Failures are read for what they are.** A rate limit or a lost connection in a resumed chat is shown at once, instead of sending the paper and the whole chat again. An effort an ACP agent does not take is said above its answer. API servers that keep the connection open after the last word, or give no reason for ending, no longer lose the answer.

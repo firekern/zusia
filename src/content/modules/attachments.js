@@ -130,8 +130,9 @@ Object.assign(Zusia, {
 		if (onOpen) {
 			thumb.classList.add("zs-thumb-open");
 			thumb.title = "Open image";
-			thumb.addEventListener("click", (event) => {
-				event.stopPropagation();
+			this.asButton(thumb, (event) => {
+				// A click would also fold the message the image is in; a key press brings no event.
+				event?.stopPropagation();
 				onOpen();
 			});
 		}
