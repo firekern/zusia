@@ -141,3 +141,22 @@ test("the conversation is not a live region: a streamed answer would be read out
 		assert.doesNotMatch(node.getAttribute("role") || "", /^(log|status|alert|timer|marquee)$/);
 	}
 });
+
+test("closing a menu folds its own button only, not every open section of the chat", () => {
+	const { plugin, root, view } = chat();
+	plugin.renderMessages(view, [
+		{ role: "user", text: "q" },
+		{ role: "assistant", text: "a", backend: "claude", activity: { steps: [{ kind: "read", target: "paper.txt", label: "Read paper.txt" }] } },
+	]);
+	const error = plugin.appendError(view, "boom");
+	const activity = root.querySelector(".zs-activity-head");
+	activity.click();
+	const model = root.querySelector(".zs-model-btn");
+	model.click();
+	assert.equal(model.getAttribute("aria-expanded"), "true");
+	model.click();
+	assert.equal(root.querySelector(".zs-menu"), null);
+	assert.equal(model.getAttribute("aria-expanded"), "false");
+	assert.equal(activity.getAttribute("aria-expanded"), "true", "its steps are still on screen");
+	assert.equal(error.querySelector(".zs-error-head").getAttribute("aria-expanded"), "true", "so are the error's details");
+});

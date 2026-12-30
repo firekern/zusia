@@ -192,7 +192,6 @@ Object.assign(Zusia, {
 			menu._cleanup?.();
 			menu.remove();
 		}
-		root.querySelectorAll('[aria-expanded="true"]').forEach(b => b.setAttribute("aria-expanded", "false"));
 	},
 
 	// `build(menu)` fills the menu; it may be called again to refresh it in place.
@@ -284,6 +283,7 @@ Object.assign(Zusia, {
 		menu._cleanup = () => {
 			doc.removeEventListener("mousedown", onPointer, true);
 			doc.removeEventListener("keydown", onKey, true);
+			anchor.setAttribute("aria-expanded", "false");
 		};
 		win.setTimeout(() => (menu.querySelector('.zs-menu-item[aria-checked="true"]:not(:disabled)')
 			|| menu.querySelector(stops))?.focus(), 0);
