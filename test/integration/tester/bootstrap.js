@@ -107,6 +107,8 @@ async function testSidebar(win, CS) {
 	let fontsReady = await win.document.fonts.ready.then(() =>
 		[...win.document.fonts].some(f => f.family.includes("Latin Modern Math") && f.status === "loaded"));
 	check("Latin Modern Math font file loads from the plugin", fontsReady);
+	let hostile = CS.sanitizeSvg(win.document, '<svg viewBox="0 0 9 9"><rect width="9" height="9" style="fill: \\75rl(https://x.test/a)"/></svg>');
+	check("a drawing cannot load anything, however url() is spelled", !!hostile && !hostile.outerHTML.includes("x.test"), hostile?.outerHTML);
 	check("quick prompts shown", root.querySelectorAll(".zs-quick .zs-pill").length === 4);
 	// Icons come from Zotero's own chrome://zotero/skin/ icon set and are inlined as SVG.
 	await Zotero.Promise.delay(500);
@@ -263,6 +265,25 @@ async function testSidebar(win, CS) {
 		(await CS.listArchives(dir)).length === 0 && root.querySelectorAll(".zs-turn").length === 2);
 	log.style.maxHeight = "none";
 
+	// Retry, through the real files: the old answer is there all along, and still after a failure.
+	let { runBackend } = CS;
+	let during = 0;
+	CS.runBackend = async () => {
+		during = (await CS.loadHistory(dir)).length;
+		return { text: "", error: "The tester gives no answer." };
+	};
+	try {
+		await CS.retry(CS._views.get(root), 3);
+		await waitFor(() => root.querySelector(".zs-error"), 10000, "the failed retry");
+	}
+	finally {
+		CS.runBackend = runBackend;
+	}
+	check("a Retry that fails keeps the answer it was to replace",
+		during === 4 && (await CS.loadHistory(dir)).length === 4 && root.querySelectorAll(".zs-turn").length === 2,
+		{ during, turns: root.querySelectorAll(".zs-turn").length, error: root.querySelector(".zs-error")?.textContent });
+	CS.renderMessages(CS._views.get(root), await CS.loadHistory(dir));
+
 	// Notes: save the first answer and check the stored HTML.
 	let noteHTML = CS.noteHTML("Explain the FFT", history[1].text);
 	check("note HTML keeps maths as TeX", /<span class="math">\$/.test(noteHTML) && !/<math/.test(noteHTML));
@@ -388,6 +409,31 @@ async function testReaderWidth(win, CS) {
 	let written = await IOUtils.exists(PathUtils.join(dir, "fulltext.md")) ? await IOUtils.readUTF8(PathUtils.join(dir, "fulltext.md")) : "";
 	check("pdf: fulltext.md holds the paper with page markers", /--- page 1 ---\n[^]*PELICAN/.test(written),
 		{ chars: written.length, note: CS.contextNote(files) });
+
+	// Off, then on again: real removals, and the text extracted once more by the real worker.
+	let copies = async () => {
+		let there = [];
+		for (let name of ["fulltext.md", "cache/pages.json", "cache/structure.json"]) {
+			if (await IOUtils.exists(PathUtils.join(dir, ...name.split("/")))) {
+				there.push(name);
+			}
+		}
+		return there;
+	};
+	let before = await copies();
+	CS.setPref("fullText", false);
+	let off;
+	try {
+		off = await CS.exportContext({ paperItem: parent, attachmentItem: attachment, dir }, { focus: [0] });
+	}
+	finally {
+		CS.setPref("fullText", true);
+	}
+	let left = await copies();
+	await CS.exportContext({ paperItem: parent, attachmentItem: attachment, dir }, { focus: [0] });
+	check("full text off: no copy of the paper stays in its folder, and all are back once it is on",
+		before.length === 3 && off.fullText.status === "off" && !left.length && (await copies()).length === 3,
+		{ before, left, after: await copies() });
 	await testReadingMap(CS, attachment, dir, full);
 	await IOUtils.writeUTF8(PathUtils.join(dir, "chat.json"), JSON.stringify([
 		{ role: "user", text: "What does the convolution theorem say?" },
