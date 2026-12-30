@@ -234,6 +234,22 @@ test("an error reads at 4.5:1 on its own red tint", () => {
 	assertContrast(READ, [PREFS], ".zs-acp-error", "color");
 });
 
+test("a scroller leaves its controls the 3px the ring needs, without moving them", () => {
+	// top, right, bottom, left of a margin or a padding.
+	const sides = (value) => {
+		const [top, right = top, bottom = top, left = right] = value.split(" ").map(parseFloat);
+		return { top, right, bottom, left };
+	};
+	const scrollers = [".zs-log", ".zs-panel-body", '.zs-root[data-chatting="true"] .zs-quick', '.zs-root[data-layout="minimal"][data-chatting="true"] .zs-quick'];
+	for (const selector of scrollers) {
+		const { padding, margin } = STYLES.find(rule => rule.selectors.includes(selector) && rule.declarations.padding)?.declarations || {};
+		assert.ok(padding && margin, selector + " cuts the ring at its edge");
+		for (const side of ["left", "right"]) {
+			assert.ok(sides(padding)[side] >= 3 && sides(margin)[side] <= -3, selector + ", " + side);
+		}
+	}
+});
+
 test("the focus ring shows at 3:1 on every ground, whatever the accent", () => {
 	for (const layers of [[], [HOVER], [TINT]]) {
 		assertContrast(SEEN, [ROOT, GLASS, PREFS], ":is(.zs-root, .zs-prefs) :focus-visible", "outline", { layers });

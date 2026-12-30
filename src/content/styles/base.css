@@ -118,8 +118,11 @@
 	outline-offset: 1px;
 }
 /* These fill a box that clips or fades its edge, and a ring outside them with it. */
-:is(.zs-log, .zs-panel-body, .zs-memory-outline, .zs-error-head, .zs-math-scroll, .zs-table-wrap, .zs-rich pre):focus-visible {
+:is(.zs-log, .zs-panel-body, .zs-memory-outline, .zs-error-head, .zs-agent > summary, .zs-math-scroll, .zs-table-wrap, .zs-rich pre):focus-visible {
 	outline-offset: -2px;
+}
+.zs-error-head:focus-visible {
+	border-radius: inherit;
 }
 .zs-root .zs-i,
 .zs-prefs .zs-i {

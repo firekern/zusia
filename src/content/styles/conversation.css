@@ -49,7 +49,9 @@
 	overflow-x: hidden;
 	scrollbar-width: thin;
 	scrollbar-color: var(--color-scrollbar, var(--zs-faint)) transparent;
-	padding: 2px 2px 4px;
+	/* Room at the sides for a focus ring, which the scroller would clip; the margin takes it back. */
+	margin: 0 -6px;
+	padding: 2px 8px 4px;
 	user-select: text;
 }
 /* A question and its answer read as one pair: close together, with more room between pairs. */
