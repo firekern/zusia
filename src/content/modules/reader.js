@@ -251,10 +251,13 @@ Object.assign(Zusia, {
 		if (!source) {
 			throw new Error("the page has not been drawn yet; scroll to it and try again");
 		}
-		await Zotero.File.createDirectoryIfMissingAsync(OS.Path.join(view.ctx.dir, "attachments"));
 		let path = this.attachmentPath(view.ctx.dir, "png");
+		if (!this.admitImages(view, [path]).length) {
+			return;
+		}
+		await Zotero.File.createDirectoryIfMissingAsync(OS.Path.join(view.ctx.dir, "attachments"));
 		await this.savePageCanvas(view.doc, source, path, 1);
-		this.stagePath(view, path);
+		await this.stagePath(view, path);
 		if (!view.input.value.trim()) {
 			view.input.value = "Page " + (ZusiaMap.cleanLabel(pageView.pageLabel) || viewer.currentPageNumber) + ": ";
 			this.autoGrow(view.input);

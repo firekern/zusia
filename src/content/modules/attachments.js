@@ -38,7 +38,7 @@ Object.assign(Zusia, {
 
 	async imageBase64(path) {
 		let data = await OS.File.read(path);
-		if (data.length > 10 * 1024 * 1024) {
+		if (data.length > this.MAX_IMAGE_BYTES) {
 			throw new Error("An image exceeds the 10 MB limit.");
 		}
 		let binary = "";
@@ -56,17 +56,33 @@ Object.assign(Zusia, {
 	async stageFiles(view, files) {
 		let dir = view.ctx.dir;
 		await Zotero.File.createDirectoryIfMissingAsync(OS.Path.join(dir, "attachments"));
-		for (let file of files) {
+		for (let file of this.admitImages(view, files, file => file.size)) {
 			let path = this.attachmentPath(dir, this.IMAGE_TYPES[file.type]);
 			await Zotero.File.putContentsAsync(path, file);
-			this.stagePath(view, path);
+			await this.stagePath(view, path);
 		}
 	},
 
-	stagePath(view, path) {
+	// The images a message still has room for, before any is copied into the paper's folder:
+	// an assistant would refuse the rest only once the question is sent. It says what is left out.
+	admitImages(view, images, sizeOf = () => 0) {
+		let small = images.filter(image => sizeOf(image) <= this.MAX_IMAGE_BYTES);
+		let admitted = small.slice(0, Math.max(0, this.MAX_IMAGES - this.stagedPaths(view).length));
+		let why = [
+			small.length < images.length ? "An image over 10 MB was not attached." : "",
+			admitted.length < small.length ? "At most " + this.MAX_IMAGES + " images go with one message." : "",
+		].filter(Boolean).join(" ");
+		if (why) {
+			this.appendMemo(view, why);
+		}
+		return admitted;
+	},
+
+	async stagePath(view, path) {
 		let staged = this._staged.get(view.ctx.dir) || [];
-		if (staged.length >= this.MAX_IMAGES) {
-			this.log("stagePath: at most " + this.MAX_IMAGES + " images per message");
+		// Two pastes at once can both have been let in for the last place.
+		if (!this.admitImages(view, [path]).length) {
+			await OS.File.remove(path, { ignoreAbsent: true });
 			return;
 		}
 		staged.push({ path });
@@ -180,25 +196,31 @@ Object.assign(Zusia, {
 			return;
 		}
 		await Zotero.File.createDirectoryIfMissingAsync(OS.Path.join(view.ctx.dir, "attachments"));
+		let picked = [];
 		for (let file of picker.files) {
 			let ext = (file.match(/\.(png|jpe?g|gif|webp)$/i) || [])[1];
-			if (!ext) {
-				continue;
+			if (ext) {
+				picked.push({ file, ext: ext.toLowerCase().replace("jpeg", "jpg"), size: (await OS.File.stat(file)).size });
 			}
-			let path = this.attachmentPath(view.ctx.dir, ext.toLowerCase().replace("jpeg", "jpg"));
+		}
+		for (let { file, ext } of this.admitImages(view, picked, image => image.size)) {
+			let path = this.attachmentPath(view.ctx.dir, ext);
 			await OS.File.copy(file, path);
-			this.stagePath(view, path);
+			await this.stagePath(view, path);
 		}
 	},
 
 	// macOS's own interactive capture: the user drags over an area, Escape cancels.
 	async takeScreenshot(view) {
-		await Zotero.File.createDirectoryIfMissingAsync(OS.Path.join(view.ctx.dir, "attachments"));
 		let path = this.attachmentPath(view.ctx.dir, "png");
+		if (!this.admitImages(view, [path]).length) {
+			return;
+		}
+		await Zotero.File.createDirectoryIfMissingAsync(OS.Path.join(view.ctx.dir, "attachments"));
 		let proc = await Subprocess.call({ command: "/usr/sbin/screencapture", arguments: ["-i", "-x", path] });
 		await proc.wait();
 		if (await OS.File.exists(path)) {
-			this.stagePath(view, path);
+			await this.stagePath(view, path);
 			view.input.focus();
 		}
 	},

@@ -350,3 +350,76 @@ test("an answer cut short by a failure is kept with its question", async () => {
 	await settle();
 	assert.deepEqual(env.read("chat.json").slice(2).map(m => m.text), ["Derive it", "Whole answer."], "Retry replaces it");
 });
+
+test("clarifications: writes keep what another one saved, and a damaged file is set aside", async () => {
+	const env = chat();
+	const { plugin, files } = env;
+	const record = id => ({ id, ts: 1, question: id, passage: "p", answer: "a", backend: "claude", messageIndex: 0 });
+	await Promise.all(["c1", "c2", "c3"].map(id => plugin.appendClarification("/d", record(id))));
+	assert.deepEqual(env.read("clarifications.json").map(e => e.id), ["c1", "c2", "c3"]);
+	await plugin.openClarifications(env.root);
+	await plugin.appendClarification("/d", record("c4"));
+	env.root.querySelector(".zs-clar-item").click();
+	const doomed = env.root.querySelector(".zs-clar-prompt").textContent;
+	env.root.querySelector(".zs-clar-delete").click();
+	await settle();
+	assert.deepEqual(env.read("clarifications.json").map(e => e.id), ["c1", "c2", "c3", "c4"].filter(id => id !== doomed));
+	files.set("/d/clarifications.json", "[{ broken");
+	await plugin.appendClarification("/d", record("c5"));
+	assert.equal(files.get("/d/clarifications.json.damaged"), "[{ broken");
+	assert.deepEqual(env.read("clarifications.json").map(e => e.id), ["c5"]);
+});
+
+test("clarifications: Show in the chat finds the question in the chat it was asked in", async () => {
+	const env = chat(turns(3, 50));
+	const { plugin, files } = env;
+	env.plugin.renderMessages(env.view, env.read("chat.json"));
+	files.set("/d/chat-old.json", JSON.stringify(turns(2)));
+	const show = async (question, messageIndex) => {
+		files.set("/d/clarifications.json", JSON.stringify([{ id: "c1", ts: 1, question, passage: "p", answer: "a", backend: "claude", messageIndex }]));
+		await plugin.openClarifications(env.root);
+		env.root.querySelector(".zs-clar-item").click();
+		env.view.logEl.querySelectorAll("[data-scrolled]").forEach(n => delete n.dataset.scrolled);
+		env.root.querySelector(".zs-clar-chat").click();
+		await settle();
+		return env.view.logEl.querySelector("[data-scrolled]")?.dataset.text;
+	};
+	assert.equal(await show("Question 51", 0), "Question 51", "its place moved");
+	assert.equal(await show("Question 1", 2), "Question 1", "it is in a chat put away, which is opened");
+	assert.equal(env.archives().length, 1, "and the one open before is put away");
+	assert.equal(await show("Never asked", 0), undefined);
+	assert.match(env.view.logEl.textContent, /no longer in/);
+	assert.match(env.view.logEl.textContent, /Question 1/, "and the chat on screen stays");
+	assert.deepEqual(env.errors, []);
+});
+
+test("images: too many or too large ones are refused before they are copied, and it says so", async () => {
+	const env = chat();
+	const { plugin, view, files } = env;
+	const image = (size = 10) => ({ type: "image/png", size, name: "x.png" });
+	await plugin.stageFiles(view, [image(), image(11 * 1024 * 1024), image()]);
+	assert.equal(plugin.stagedPaths(view).length, 2);
+	assert.match(view.logEl.textContent, /10 MB/);
+	await plugin.stageFiles(view, Array.from({ length: 9 }, () => image()));
+	assert.equal(plugin.stagedPaths(view).length, plugin.MAX_IMAGES);
+	assert.equal([...files.keys()].filter(p => p.includes("/attachments/")).length, plugin.MAX_IMAGES, "no file without a place in the message");
+	assert.match(view.logEl.textContent, /At most 6 images/);
+});
+
+test("notes: one whose drawings cannot be saved does not stay behind half made", async () => {
+	const env = chat();
+	const saved = [];
+	let erased = 0;
+	env.window.Zotero.Item = class {
+		setNote(html) { this.html = html; }
+		async saveTx() {
+			if (saved.length) throw new Error("database is locked");
+			saved.push(this.html);
+			this.id = 5;
+		}
+		async eraseTx() { erased++; }
+	};
+	env.plugin.drawingToPNG = async () => { throw new Error("no canvas"); };
+	await assert.rejects(env.plugin.saveAsNote(env.view.ctx, "Q", "```svg\n<svg viewBox='0 0 9 9'><path d='M0 0'/></svg>\n```"), /database is locked/);
+	assert.equal(erased, 1);
+});
