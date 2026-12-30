@@ -20,6 +20,7 @@ Object.assign(Zusia, {
 			auth: ["API authentication needs attention", "Check the saved key and endpoint in Assistants settings.", "settings", "Check authentication"],
 			memory: ["The model needs more memory", "Use a smaller quantization or reduce context/parallel slots in the provider profile, then load again.", "settings", "Review model profile"],
 			context: ["The context budget is full", "Reduce the question or output budget, or increase the model's effective context.", "settings", "Review context settings"],
+			output: ["The answer did not fit", "Increase the output budget, or ask for less at once. A model that thinks first spends it on that too.", "settings", "Review output budget"],
 			model: ["Choose an available model", "Check the exact model ID and make sure it is downloaded on this server.", "settings", "Choose model"],
 			model_changed: ["The provider changed models", "The selected model no longer matches the running tokenizer. Check the selection before retrying.", "settings", "Check model"],
 			incomplete: ["The answer was interrupted", "Any partial answer is incomplete. Check the server, then retry when ready.", "retry", "Retry question"],

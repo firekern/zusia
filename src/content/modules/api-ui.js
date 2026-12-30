@@ -50,10 +50,14 @@ Object.assign(Zusia, {
 					if (active) runtime = { contextTokens: active.context_length, quantization: active.details?.quantization_level || profile.show.details?.quantization_level };
 				}
 				if (control.cancelled) return;
+				// A question asked meanwhile knows better than a read that began before it.
+				if (this.apiState(config, model) !== previous) return this.apiState(config, model);
 				return this.publishAPIState(backend, config, model, { loaded: !!loaded, actualModel, runtime: loaded ? runtime : null, diagnostic: null });
 			}
 			catch (error) {
-				if (!control.cancelled) return this.publishAPIState(backend, config, model, { loaded: null, diagnostic: this.apiDiagnostic(error) });
+				if (!control.cancelled && this.apiState(config, model) === previous) {
+					return this.publishAPIState(backend, config, model, { loaded: null, actualModel: null, runtime: null, diagnostic: this.apiDiagnostic(error) });
+				}
 			}
 			finally { this._apiStatusReads.delete(key); this._apiMonitorControls.delete(control); }
 		};

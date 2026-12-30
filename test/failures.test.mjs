@@ -156,3 +156,83 @@ test("acp: an agent is closed when what holds it fails, and killed when its stdi
 	assert.ok((await q.runAcp(KEY, asked({}))).text);
 	assert.equal(deaf.proc.killed, true);
 });
+
+// ---------------------------------------------------------------- API streams
+
+const cfg = { baseURL: "http://127.0.0.1:8000/v1", contextTokens: 8192, outputTokens: 1024, stream: true, tools: false, vision: false, auth: "none", background: false };
+// `chunks` arrive one by one; with `open` the server then keeps the connection.
+function stream(backend, { chunks, open = false }) {
+	const e = loadPlugin({ prefs: { ["extensions.zusia.api." + backend]: JSON.stringify(cfg) } });
+	let cancelled = 0;
+	e.window.Zotero.HTTP = { request: (method, url, options) => new Promise((resolve, reject) => {
+		const xhr = new e.window.EventTarget();
+		Object.assign(xhr, { status: 200, responseText: "" });
+		options.requestObserver(xhr);
+		options.cancellerReceiver(() => { cancelled++; reject(new Error("cancelled")); });
+		for (const chunk of chunks) {
+			xhr.responseText += chunk;
+			xhr.dispatchEvent(new e.window.Event("progress"));
+		}
+		if (!open) resolve(xhr);
+	}) };
+	return { e, cancelled: () => cancelled, run: () => e.plugin.runAPIBackend(backend, { model: "m", effort: "", apiConfig: { ...e.plugin.getAPIConfig(backend), ...cfg },
+		messages: [{ role: "user", content: "Hi" }], onProgress() {} }) };
+}
+const data = value => "data: " + (typeof value === "string" ? value : JSON.stringify(value)) + "\n\n";
+const says = (content, finish_reason = null) => ({ choices: [{ delta: { content }, finish_reason }] });
+
+test("api: [DONE] ends the answer though the connection stays open", async () => {
+	const s = stream("openai", { open: true, chunks: [data(says("Whole.", "stop")), data("[DONE]")] });
+	const result = await s.run();
+	assert.equal(result.text, "Whole.");
+	assert.equal(s.cancelled(), 1, "and the connection is let go");
+});
+
+test("api: [DONE] without a finish_reason is a whole answer; a stream that just ends is not", async () => {
+	assert.equal((await stream("openai", { chunks: [data(says("Whole.")), data("[DONE]")] }).run()).text, "Whole.");
+	const cut = await stream("openai", { chunks: [data(says("Hal"))] }).run();
+	assert.deepEqual(plain([cut.text, cut.partialText, cut.diagnostic.code]), ["", "Hal", "incomplete"]);
+	assert.equal((await stream("openai", { chunks: [data("[DONE]")] }).run()).diagnostic.code, "incomplete", "nothing said");
+});
+
+test("api: a last event with no blank line after it counts, one cut in the middle does not", async () => {
+	const last = data(says(" two", "stop"));
+	for (const tail of [last.trimEnd(), last.trimEnd() + "\n"]) {
+		assert.equal((await stream("openai", { chunks: [data(says("One")), tail] }).run()).text, "One two");
+	}
+	const cut = await stream("openai", { chunks: [data(says("One")), last.slice(0, 20)] }).run();
+	assert.deepEqual(plain([cut.text, cut.partialText, cut.diagnostic.code]), ["", "One", "incomplete"]);
+});
+
+test("api: an answer without end is stopped", async () => {
+	const result = await stream("openai", { chunks: Array.from({ length: 5 }, () => data(says("x".repeat(300000)))) }).run();
+	assert.equal(result.text, "");
+	assert.match(result.error, /exceeded its limit|Invalid API stream/);
+	assert.equal(result.partialText.length, 900000);
+});
+
+test("api: running out of output is not called a full context", () => {
+	const { plugin: p } = loadPlugin();
+	const diagnostic = p.apiDiagnostic(p.apiFailure("output", "The model reached its output limit before it finished."));
+	assert.match(diagnostic.title, /did not fit/);
+	assert.match(diagnostic.help, /output budget/);
+});
+
+test("api: after a failure the status no longer says what ran before, and an older read does not overwrite a newer one", async () => {
+	const e = loadPlugin({ prefs: { "extensions.zusia.api.ollama": JSON.stringify(cfg), "extensions.zusia.ollama.model": "m", "extensions.zusia.backend": "ollama" } });
+	const p = e.plugin;
+	const config = p.getAPIConfig("ollama");
+	p.publishAPIState("ollama", config, "m", { loaded: true, actualModel: "m-running", runtime: { contextTokens: 4096 }, diagnostic: null });
+	p.providerJSON = async () => { throw new Error("connection interrupted"); };
+	await p.refreshAPIRuntime("ollama", { force: true });
+	const failed = p.apiState(config, "m");
+	assert.deepEqual(plain([failed.loaded, failed.actualModel, failed.runtime]), [null, null, null]);
+
+	p.providerJSON = async () => {
+		// A question is asked, and answered, while the read is under way.
+		p.publishAPIState("ollama", config, "m", { loaded: true, actualModel: "m-new", diagnostic: null });
+		return { models: [] };
+	};
+	await p.refreshAPIRuntime("ollama", { force: true });
+	assert.equal(p.apiState(config, "m").actualModel, "m-new");
+});

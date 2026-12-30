@@ -39,6 +39,7 @@ Object.assign(Zusia, {
 			if (typeof value.model === "string") actualModel = value.model;
 			if ((value.message?.content || value.message?.thinking) && metrics.firstTokenMs === undefined) metrics.firstTokenMs = Date.now() - startedAt;
 			if (typeof value.message?.content === "string") {
+				if (text.length + value.message.content.length > this.API_ANSWER_CHARS) throw new Error("The Ollama answer exceeded its limit.");
 				text += value.message.content;
 				onProgress({ text, status: "writing", thinking: false });
 			}
@@ -78,7 +79,7 @@ Object.assign(Zusia, {
 			accept(value);
 		}
 		if (!finish) throw new Error("The Ollama response ended before a complete answer. Retry the question.");
-		if (finish === "length" && (!text.trim() || calls.length)) throw new Error("The model reached its output or context limit. Increase the output budget or shorten the question.");
+		if (finish === "length" && (!text.trim() || calls.length)) throw this.apiFailure("output", "The model reached its output limit before it finished. Increase the output budget or shorten the question.");
 		metrics.responseMs = Date.now() - startedAt;
 		return { text, reasoning, calls, finish, metrics, actualModel, truncated: finish === "length" };
 	},
