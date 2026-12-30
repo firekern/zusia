@@ -122,10 +122,6 @@
 .zs-root[data-layout="rich"] .zs-paper-card:hover {
 	background: color-mix(in srgb, var(--zs-accent) 6%, var(--zs-raised));
 }
-.zs-root[data-layout="rich"] .zs-paper-card:focus-visible {
-	outline: 2px solid var(--zs-accent);
-	outline-offset: 1px;
-}
 .zs-root[data-layout="rich"] .zs-paper-card-icon {
 	grid-row: 1 / span 2;
 	width: 30px;

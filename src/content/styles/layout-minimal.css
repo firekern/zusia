@@ -219,7 +219,7 @@
 	border-color: color-mix(in srgb, var(--zs-text) 22%, transparent);
 }
 .zs-root[data-layout="minimal"] .zs-composer:focus-within {
-	border-color: var(--zs-accent-line);
+	border-color: var(--zs-accent-ink);
 }
 /* The faint placeholder is the first thing a new user reads; it says where to type. */
 .zs-root[data-layout="minimal"] .zs-input::placeholder {
@@ -256,8 +256,6 @@
 .zs-root[data-layout="minimal"] .zs-context-chip[role="button"]:focus-visible {
 	border-color: transparent;
 	color: var(--zs-text);
-	outline: 2px solid var(--zs-accent);
-	outline-offset: 1px;
 }
 /* Quiet until the pointer or the keyboard is in the message box. */
 .zs-root[data-layout="minimal"] .zs-composer:not(:hover):not(:focus-within) .zs-controls > :not(.zs-send):not(.zs-spacer) {

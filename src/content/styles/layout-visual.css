@@ -78,10 +78,6 @@
 		var(--zs-raised);
 	box-shadow: var(--zs-glass-sheen, none), var(--zs-vis-soft-shadow);
 }
-.zs-root[data-layout="visual"] .zs-paper-card:focus-visible {
-	outline: 2px solid var(--zs-accent);
-	outline-offset: 2px;
-}
 .zs-root[data-layout="visual"] .zs-paper-card-icon {
 	width: 34px;
 	height: 34px;
@@ -255,10 +251,6 @@
 .zs-root[data-layout="visual"]:not([data-chatting="true"]) .zs-pill:hover:not(:disabled) {
 	background: color-mix(in srgb, var(--zs-vis-hue) 14%, var(--zs-raised));
 	border-color: color-mix(in srgb, var(--zs-vis-hue) 55%, transparent) !important;
-}
-.zs-root[data-layout="visual"] .zs-pill:focus-visible {
-	outline: 2px solid var(--zs-accent);
-	outline-offset: 2px;
 }
 /* Two cards side by side leave a narrow panel no room for the label beside the icon,
    so there the icon sits above it. */

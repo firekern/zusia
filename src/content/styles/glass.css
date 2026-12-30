@@ -150,7 +150,7 @@
 	transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .zs-root[data-style="glass"] .zs-composer:focus-within {
-	border-color: color-mix(in srgb, var(--zs-accent) 45%, var(--zs-glass-edge)) !important;
+	border-color: var(--zs-accent-ink) !important;
 	box-shadow:
 		var(--zs-glass-sheen),
 		0 0 0 3px color-mix(in srgb, var(--zs-accent) 16%, transparent),
