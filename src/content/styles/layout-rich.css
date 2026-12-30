@@ -7,14 +7,6 @@
 .zs-root[data-layout="rich"] {
 	/* Named tools are read, not glanced at: a step stronger than muted. */
 	--zs-rich-tool: color-mix(in srgb, var(--zs-text) 70%, var(--zs-muted));
-	/* The shared ink sits near 3.3:1 on dark glass; Rich sets more text in it (the
-	   reading line, Explain better, New chat), so it mixes in more of the text colour. */
-	--zs-accent-ink: color-mix(in srgb, var(--zs-accent) 72%, var(--zs-text));
-}
-@media (prefers-color-scheme: dark) {
-	.zs-root[data-layout="rich"] {
-		--zs-accent-ink: color-mix(in srgb, var(--zs-accent) 45%, var(--zs-text));
-	}
 }
 
 /* ---- toolbar: the named tools first, the icon-only utilities at its end ---- */
@@ -121,10 +113,6 @@
 }
 .zs-root[data-layout="rich"] .zs-paper-card:hover {
 	background: color-mix(in srgb, var(--zs-accent) 6%, var(--zs-raised));
-}
-.zs-root[data-layout="rich"] .zs-paper-card:focus-visible {
-	outline: 2px solid var(--zs-accent);
-	outline-offset: 1px;
 }
 .zs-root[data-layout="rich"] .zs-paper-card-icon {
 	grid-row: 1 / span 2;

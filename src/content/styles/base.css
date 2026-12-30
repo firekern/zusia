@@ -18,7 +18,10 @@
 	--zs-font-size: var(--zotero-font-size, 13px);
 
 	--zs-text: var(--fill-primary, rgba(0, 0, 0, 0.85));
-	--zs-muted: var(--fill-secondary, rgba(0, 0, 0, 0.55));
+	/* Zotero's own grey is just under 4.5:1 once it leaves the plain pane: on a menu, under
+	   the pointer, over the glow. A little of the text colour brings it back. */
+	--zs-muted: color-mix(in srgb, var(--fill-secondary, rgba(0, 0, 0, 0.55)) 85%, var(--zs-text));
+	/* 1.8:1. For lines, for what is off, and never for something to read. */
 	--zs-faint: var(--fill-tertiary, rgba(0, 0, 0, 0.25));
 	--zs-line: var(--fill-quarternary, rgba(0, 0, 0, 0.1));
 	--zs-hover: var(--fill-quinary, rgba(0, 0, 0, 0.05));
@@ -29,6 +32,9 @@
 	--zs-overlay: var(--material-mix-quarternary, #e5e5e5);
 	--zs-border: color-mix(in srgb, var(--material-mix-quarternary, #e5e5e5) 50%, var(--zs-line));
 	--zs-border-strong: var(--zs-line);
+	/* Form fields on a sheet or in the wizard; Settings has its own (prefs.css). */
+	--zs-field: var(--zs-ground);
+	--zs-stroke: var(--zs-border-strong);
 	--zs-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
 
 	--zs-radius-control: 6px;
@@ -37,13 +43,16 @@
 
 	--zs-accent-soft: color-mix(in srgb, var(--zs-accent) 12%, transparent);
 	--zs-accent-line: color-mix(in srgb, var(--zs-accent) 55%, transparent);
-	--zs-accent-ink: color-mix(in srgb, var(--zs-accent) 80%, var(--zs-text));
+	/* The accent as text, down to the palest preset on its own tint. */
+	--zs-accent-ink: color-mix(in srgb, var(--zs-accent) 60%, var(--zs-text));
+	--zs-error-ink: color-mix(in srgb, var(--color-invalid, #b81d29) 65%, var(--zs-text));
 }
-/* On a dark pane the accent itself is too dim for text (about 3.3:1): lean it towards the text colour. */
+/* On a dark pane the grey and the accent need more of the text colour to be read. */
 @media (prefers-color-scheme: dark) {
 	.zs-root,
 	.zs-prefs {
-		--zs-accent-ink: color-mix(in srgb, var(--zs-accent) 50%, var(--zs-text));
+		--zs-muted: color-mix(in srgb, var(--fill-secondary) 55%, var(--zs-text));
+		--zs-accent-ink: color-mix(in srgb, var(--zs-accent) 36%, var(--zs-text));
 	}
 }
 
@@ -101,10 +110,24 @@
 	height: auto;
 	max-height: none;
 }
-.zs-root button:focus-visible,
-.zs-prefs button:focus-visible {
-	outline: 2px solid var(--zs-accent);
+/* Where the keyboard is. One rule for every control, link, disclosure and scroller, so a new
+   one cannot come without it, and in the accent's ink: the accent itself is under 3:1 on a
+   dark pane. */
+:is(.zs-root, .zs-prefs) :focus-visible {
+	outline: 2px solid var(--zs-accent-ink);
 	outline-offset: 1px;
+}
+/* These fill a box that clips or fades its edge, and a ring outside them with it. */
+:is(.zs-log, .zs-panel-body, .zs-memory-outline, .zs-error-head, .zs-agent > summary, .zs-math-scroll, .zs-table-wrap, .zs-rich pre):focus-visible {
+	outline-offset: -2px;
+}
+.zs-error-head:focus-visible {
+	border-radius: inherit;
+}
+/* Flush with the log's edge, which clips. Room in the log for the ring would have to be
+   taken back by a margin, and that reaches past the pane: Flat has no padding there. */
+:is(.zs-activity-head, .zs-footer button):focus-visible {
+	outline-offset: -2px;
 }
 .zs-root .zs-i,
 .zs-prefs .zs-i {

@@ -239,7 +239,7 @@
 	margin-top: 8px;
 	font-size: 0.88em;
 	line-height: 1.4;
-	color: var(--accent-red, #db2c3a);
+	color: var(--zs-error-ink);
 }
 
 /* Form controls */
@@ -281,12 +281,12 @@
 .zs-select:focus,
 .zs-textarea:focus {
 	outline: none;
-	border-color: var(--zs-accent);
+	border-color: var(--zs-accent-ink);
 	box-shadow: 0 0 0 2px var(--zs-accent-soft);
 }
 .zs-field::placeholder,
 .zs-textarea::placeholder {
-	color: var(--zs-faint);
+	color: var(--zs-muted);
 	opacity: 1;
 }
 .zs-button {
@@ -360,6 +360,15 @@
 .zs-swatch-custom {
 	overflow: hidden;
 	background: conic-gradient(#f55, #fc3, #5d5, #3cf, #66f, #e5e, #f55);
+}
+/* The colour input over it is transparent, and its ring with it. */
+.zs-swatch-custom:focus-within {
+	outline: 2px solid var(--zs-accent-ink);
+	outline-offset: 1px;
+}
+/* Outside the two rings that say which one is chosen. */
+.zs-swatch[aria-checked="true"]:is(:focus-visible, :focus-within) {
+	outline-offset: 5px;
 }
 .zs-swatch-custom input {
 	position: absolute;

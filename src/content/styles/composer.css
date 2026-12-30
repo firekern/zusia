@@ -67,7 +67,7 @@
 	cursor: text;
 }
 .zs-composer:focus-within {
-	border-color: var(--zs-border-strong);
+	border-color: var(--zs-accent-ink);
 }
 /* Paper chip at the top of the composer (llm-for-zotero paper context chip). */
 .zs-context {
@@ -381,7 +381,6 @@
 	color: var(--zs-text);
 	background: var(--zs-hover);
 	border-radius: 4px;
-	outline: none;
 }
 .zs-menu-section-toggle .zs-menu-chevron {
 	width: 12px;
@@ -409,7 +408,6 @@
 .zs-menu-item:hover:not(:disabled),
 .zs-menu-item:focus-visible {
 	background: var(--zs-hover);
-	outline: none;
 }
 .zs-menu-item:disabled {
 	color: var(--zs-faint) !important;

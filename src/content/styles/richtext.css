@@ -194,7 +194,7 @@
 .zs-tex-error {
 	font-family: ui-monospace, monospace;
 	font-size: 0.88em;
-	color: var(--color-invalid, #b81d29);
+	color: var(--zs-error-ink);
 	background: none !important;
 }
 .zs-copy-tex {
@@ -244,7 +244,7 @@
 .zs-env-def {
 	border-inline-start-color: var(--accent-teal, #59adc4);
 }
-.zs-env-def .zs-env-head { color: color-mix(in srgb, var(--accent-teal, #59adc4) 65%, var(--zs-text)); }
+.zs-env-def .zs-env-head { color: color-mix(in srgb, var(--accent-teal, #59adc4) 44%, var(--zs-text)); }
 .zs-env-rem {
 	border-inline-start-color: var(--zs-faint);
 }

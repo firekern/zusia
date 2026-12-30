@@ -131,19 +131,12 @@
 .zs-assistant {
 	padding: 0 2px;
 }
-/* Beaver keeps every answer's footer in place; earlier ones are just quieter. */
+/* Beaver keeps every answer's footer in place. */
 .zs-footer {
 	display: flex;
 	align-items: center;
 	gap: 2px;
 	min-height: 24px;
-	opacity: 0.45;
-	transition: opacity 0.12s ease;
-}
-.zs-turn:hover .zs-footer,
-.zs-turn:focus-within .zs-footer,
-.zs-turn.zs-last .zs-footer {
-	opacity: 1;
 }
 .zs-footer .zs-spacer {
 	flex: 1;
@@ -151,7 +144,15 @@
 .zs-footer .zs-ghost {
 	margin-inline-start: -5px;
 }
-.zs-footer .zs-ghost.zs-explain {
+/* That margin lines its icon up with the text and puts its box past the log's edge, which
+   cuts the ring: with the keyboard on it, it steps back in. */
+.zs-footer .zs-ghost:focus-visible {
+	position: relative;
+	inset-inline-start: 3px;
+}
+/* Earlier answers are quieter by keeping the accent back, not by fading: a faded label is
+   too weak to read. */
+.zs-turn:is(.zs-last, :hover, :focus-within) .zs-footer .zs-ghost.zs-explain {
 	color: var(--zs-accent-ink) !important;
 }
 .zs-footer .zs-ghost.zs-explain:hover:not(:disabled) {
@@ -162,7 +163,7 @@
 }
 .zs-by {
 	font-size: 0.85em;
-	color: var(--zs-faint);
+	color: var(--zs-muted);
 	margin-inline-end: 4px;
 }
 
@@ -185,7 +186,7 @@
 	border: none;
 	text-align: start;
 	font-weight: 600;
-	color: var(--color-invalid, #b81d29) !important;
+	color: var(--zs-error-ink) !important;
 	background: transparent;
 }
 .zs-error-head:hover {
@@ -244,6 +245,6 @@
 }
 .zs-stopped {
 	font-size: 0.85em;
-	color: var(--zs-faint);
+	color: var(--zs-muted);
 	font-style: italic;
 }

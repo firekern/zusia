@@ -15,10 +15,10 @@
 	font: inherit;
 	color: var(--zs-text);
 	background: var(--zs-hover);
-	outline: none;
 }
 .zs-search-input:focus {
-	border-color: var(--zs-accent);
+	outline: none;
+	border-color: var(--zs-accent-ink);
 	box-shadow: 0 0 0 2px var(--zs-accent-soft);
 }
 .zs-search-results .zs-menu-item {

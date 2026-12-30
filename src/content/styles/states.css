@@ -130,7 +130,7 @@
 }
 /* Beaver's shimmering status text. */
 .zs-shimmer {
-	background: linear-gradient(90deg, var(--zs-faint) 30%, var(--zs-text) 50%, var(--zs-faint) 70%);
+	background: linear-gradient(90deg, var(--zs-muted) 30%, var(--zs-text) 50%, var(--zs-muted) 70%);
 	background-size: 200% 100%;
 	background-clip: text;
 	color: transparent;
@@ -140,5 +140,5 @@
 .zs-seconds {
 	font-size: 0.85em;
 	font-variant-numeric: tabular-nums;
-	color: var(--zs-faint);
+	color: var(--zs-muted);
 }
