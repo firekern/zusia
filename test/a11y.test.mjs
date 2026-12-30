@@ -31,3 +31,61 @@ test("a link in an answer is a real link, for the keyboard too, and opens in the
 	assert.deepEqual(opened, ["https://example.org/a?b=1"]);
 	assert.equal(click.defaultPrevented, true, "the page must not load over Zotero's own window");
 });
+
+const THEOREM = [
+	{ role: "user", text: "Define it" },
+	{ role: "assistant", text: "\\begin{theorem}[Key]\\label{thm:key}\nImportant.\n\\end{theorem}\n\n$$ y = x \\label{eq:id} $$", backend: "claude" },
+	{ role: "user", text: "Use it" },
+	{ role: "assistant", text: "Apply \\ref{thm:key}, then \\eqref{eq:id}, not \\ref{thm:none}.", backend: "claude" },
+];
+
+test("a reference is followed with Enter: the keyboard goes to what it names, and Back returns it", () => {
+	const env = chat();
+	const { plugin, document, root, view } = env;
+	plugin.renderMessages(view, THEOREM);
+	const scrolls = [];
+	view.logEl.scrollTo = opts => scrolls.push(opts.top);
+	const [theorem, equation, missing] = root.querySelectorAll(".zs-ref");
+	const back = root.querySelector(".zs-back");
+
+	theorem.focus();
+	assert.equal(press(env, theorem, "a").defaultPrevented, false);
+	assert.equal(scrolls.length, 0, "only Enter follows a link");
+	assert.equal(press(env, theorem, "Enter").defaultPrevented, true);
+	assert.equal(scrolls.length, 1, "scrolled to the theorem, once");
+	// Left on the reference, the next Tab would scroll the conversation back to it.
+	assert.equal(document.activeElement, root.querySelector(".zs-env"));
+	assert.equal(document.activeElement.tabIndex, -1, "reached by the reference, not a stop of its own");
+
+	equation.focus();
+	press(env, equation, "Enter");
+	assert.equal(document.activeElement, root.querySelector(".zs-math-block"));
+	press(env, document.activeElement, "ArrowLeft", { altKey: true });
+	assert.equal(document.activeElement, equation);
+	back.focus();
+	back.click();
+	assert.equal(document.activeElement, theorem);
+	assert.equal(back.hidden, true);
+
+	missing.focus();
+	press(env, missing, "Enter");
+	assert.equal(back.hidden, true, "a reference to nothing goes nowhere");
+	assert.equal(document.activeElement, missing);
+});
+
+test("Back keeps the keyboard in the chat when the reference it came from is gone", () => {
+	const env = chat();
+	const { plugin, document, root, view } = env;
+	plugin.renderMessages(view, THEOREM);
+	plugin.setBusy(view, false);
+	view.logEl.scrollTo = () => {};
+	const ref = root.querySelector(".zs-ref");
+	const back = root.querySelector(".zs-back");
+	ref.click();
+	// An answer being written is rendered again as it grows, its references with it.
+	ref.remove();
+	back.focus();
+	back.click();
+	assert.equal(back.hidden, true);
+	assert.equal(document.activeElement, view.input, "a hidden button cannot hold the focus");
+});

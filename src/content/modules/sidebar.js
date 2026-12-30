@@ -104,13 +104,33 @@ Object.assign(Zusia, {
 				}
 			}).observe(log, { childList: true });
 		}
-		let back = this.ghostButton(doc, "zs-back", "back", "Back", () => this.goBack(root));
+		let back = this.ghostButton(doc, "zs-back", "back", "Back", () => {
+			this.goBack(root);
+			// An answer rendered again took the reference with it, and hidden, this button
+			// would leave the keyboard nowhere.
+			if (back.hidden && doc.activeElement === back) {
+				input.focus();
+			}
+		});
 		back.hidden = true;
-		log.addEventListener("click", (event) => {
-			let ref = event.target.closest && event.target.closest(".zs-ref-ok");
-			if (ref) {
-				event.preventDefault();
-				this.followRef(root, ref);
+		let follow = (event) => {
+			let ref = event.target.closest(".zs-ref-ok");
+			if (!ref) {
+				return;
+			}
+			event.preventDefault();
+			// Only the place reached now glows, which is also how it is found here.
+			log.querySelectorAll(".zs-flash").forEach(node => node.classList.remove("zs-flash"));
+			this.followRef(root, ref);
+			// The focus goes with the eye: left on the reference, the next Tab would scroll back to it.
+			let place = log.querySelector(".zs-flash");
+			place.tabIndex = -1;
+			place.focus({ preventScroll: true });
+		};
+		log.addEventListener("click", follow);
+		log.addEventListener("keydown", (event) => {
+			if (event.key === "Enter") {
+				follow(event);
 			}
 		});
 		logWrap.append(log, jump, back);
