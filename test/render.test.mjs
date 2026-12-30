@@ -125,6 +125,38 @@ test("streaming: an unfinished formula is held back until it closes", () => {
 	assert.equal(cut("see \\[ a + b"), "see ");
 });
 
+test("streaming: a $ or \\[ inside code is not a formula, so the code is never cut off at it", () => {
+	const cut = t => env.plugin.withoutIncompleteMath(t);
+	const whole = t => assert.equal(cut(t), t);
+	whole("Run:\n```sh\necho $HOME");
+	whole("Run:\n```sh\necho $$\nls");
+	whole("Run:\n```sh\necho $$\n```\nIt prints the process id");
+	whole("Write:\n```latex\n\\[ x = 1");
+	whole("1. Run:\n   ```sh\n   echo $HOME");
+	whole("> ```sh\n> echo $HOME");
+	whole("Use `$HOME` for it");
+	whole("Use `$HOM");
+	whole("The delimiters are `$$` and `\\[`");
+	whole("Run:\r\n```sh\r\necho $HOME");
+	// Code before a formula hides nothing of it, nor does a quotation mark of LaTeX's.
+	assert.equal(cut("The ``norm'' of $x"), "The ``norm'' of ");
+	assert.equal(cut("With `$HOME` and $x ="), "With `$HOME` and ");
+	assert.equal(cut("```sh\necho $A\n```\nso $$\\frac{1}{"), "```sh\necho $A\n```\nso ");
+});
+
+test("streaming: an escaped dollar and a \\\\[2pt] row break open no formula", () => {
+	const cut = t => env.plugin.withoutIncompleteMath(t);
+	assert.equal(cut("costs \\$$x$ so far"), "costs \\$$x$ so far");
+	assert.equal(cut("costs $x + \\$5"), "costs ");
+	const rows = "\\begin{align}\na &= b \\\\[2pt]\nc &= d\n\\end{align}\nSo";
+	assert.equal(cut(rows), rows);
+});
+
+test("streaming: an <svg> shown as source in another language's code block is not a drawing", () => {
+	const html = "```html\n<svg viewBox=\"0 0 9 9\">\n<rect";
+	assert.equal(env.plugin.withoutIncompleteMath(html), html);
+});
+
 test("code blocks get a header with language and copy, except in notes", () => {
 	const c = render(env, "```python\nprint(1)\n```");
 	assert.equal(c.querySelector(".zs-code .zs-code-lang").textContent, "python");
