@@ -189,6 +189,21 @@ test("every file in src/content/modules is in Zusia.MODULES, and nothing else is
 	assert.equal(new Set(listed).size, listed.length, "no module listed twice");
 });
 
+test("the publish step can be run again after a run that stopped half way", async () => {
+	const release = read(".github/workflows/release.yml");
+	assert.match(release, /concurrency:\n\s+group: release-\$\{\{ github\.ref \}\}\n\s+cancel-in-progress: false\n/);
+	const script = release.slice(release.lastIndexOf("run: |\n") + "run: |\n".length).replace(/^ {10}/gm, "");
+	const { execFileSync } = await import("node:child_process");
+	// gh is a shell function here: no release, a published one, or the draft an interrupted create leaves.
+	const calls = draft => execFileSync("bash", ["-euo", "pipefail", "-c",
+		`gh() { if [ "$2" = view ]; then ${draft === null ? "return 1" : "echo " + draft}; else echo "$*"; fi; }\n` + script,
+	], { env: { PATH: process.env.PATH, GITHUB_REF_NAME: "v1.2.3" }, encoding: "utf8" }).trim().split("\n");
+	assert.deepEqual(calls(null), ["release create v1.2.3 zusia.xpi updates.json --verify-tag --title Zusia v1.2.3 --generate-notes"]);
+	const upload = "release upload v1.2.3 zusia.xpi updates.json --clobber";
+	assert.deepEqual(calls(false), [upload]);
+	assert.deepEqual(calls(true), [upload, "release edit v1.2.3 --draft=false"]);
+});
+
 test("every action is pinned to a commit, so a moved tag cannot change what CI runs", () => {
 	for (const name of readdirSync(new URL("../.github/workflows/", import.meta.url))) {
 		for (const [, action] of read(".github/workflows/" + name).matchAll(/^\s*(?:- )?uses:\s*["']?([^\s"'#]+)/gm)) {

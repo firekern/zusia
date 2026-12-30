@@ -34,6 +34,8 @@ jobs:
           name: zusia-xpi
           path: zusia.xpi
           if-no-files-found: error
+          # A re-run job meets the artifact its first attempt left under this name.
+          overwrite: true
 
   # The packaged plugin inside a real Zotero, on every major release the manifest
   # accepts: Zotero 7 is a much older Gecko than 11.
@@ -65,3 +67,4 @@ jobs:
           name: zotero-${{ matrix.zotero }}-results
           path: test/integration/out-linux
           retention-days: 7
+          overwrite: true
