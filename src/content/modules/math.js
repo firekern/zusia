@@ -183,14 +183,15 @@ Object.assign(Zusia, {
 					parent.appendChild(this.renderRef(doc, url.slice(1), label));
 				}
 				else if (/^https?:\/\//.test(url)) {
-					let link = this.el(doc, this._noteMode ? "a" : "span", "zs-link");
-					if (this._noteMode) {
-						link.setAttribute("href", url);
-					}
-					else {
+					let link = this.el(doc, "a", "zs-link");
+					link.setAttribute("href", url);
+					if (!this._noteMode) {
 						link.title = url;
-						link.setAttribute("role", "link");
-						link.addEventListener("click", () => Zotero.launchURL(url));
+						// Followed as a link, it would load the page over Zotero's own window.
+						link.addEventListener("click", (event) => {
+							event.preventDefault();
+							Zotero.launchURL(url);
+						});
 					}
 					this.renderInline(doc, link, label);
 					parent.appendChild(link);
