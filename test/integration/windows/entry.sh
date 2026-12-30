@@ -8,7 +8,12 @@ rm -rf "$base"
 mkdir -p "$base/profile/extensions" "$base/data"
 win() { printf 'Z:%s' "${1//\//\\}"; }
 # Gecko reads a proxy file as a native path, so each holds the Z: form.
-win /repo/src > "$base/profile/extensions/zusia@firekern.github.io"
+# XPI=1 installs the built zusia.xpi instead of pointing at src/, as ../run.sh does.
+if [ "${XPI:-0}" = 1 ]; then
+	cp /repo/zusia.xpi "$base/profile/extensions/zusia@firekern.github.io.xpi"
+else
+	win /repo/src > "$base/profile/extensions/zusia@firekern.github.io"
+fi
 win /repo/test/integration/tester > "$base/profile/extensions/zusia-tester@firekern.github.io"
 win /repo/test/integration/windows/probe > "$base/profile/extensions/zusia-probe@firekern.github.io"
 # Prefs take JS strings, so each backslash is doubled.
