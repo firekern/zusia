@@ -24,6 +24,20 @@ Object.assign(Zusia, {
 		steelblue: "#4682b4", skyblue: "#87ceeb", lightblue: "#add8e6", salmon: "#fa8072",
 	},
 
+	// Functions a drawing's attributes may call. url() only for "#id", a part of the drawing.
+	SVG_FUNCTIONS: new Set([
+		"rgb", "rgba", "hsl", "hsla", "var", "calc", "min", "max", "matrix", "translate", "translatex", "translatey",
+		"scale", "scalex", "scaley", "rotate", "skewx", "skewy",
+	]),
+
+	// Attributes are parsed as CSS, where "\75rl(" is url( and a comment can split a name, so
+	// a list of forbidden spellings never ends. No drawing needs an escape or a comment, and
+	// what may be called is listed instead: every other function can fetch something.
+	inertSvgValue(value) {
+		return !/\\|\/\*|@import/i.test(value) && [...value.matchAll(/([\w-]+)\(\s*["']?(.?)/g)]
+			.every(([, name, first]) => this.SVG_FUNCTIONS.has(name.toLowerCase()) || (name.toLowerCase() === "url" && first === "#"));
+	},
+
 	renderDrawing(doc, source) {
 		if (this._noteMode) {
 			// saveAsNote() swaps the placeholder for the drawing as an embedded image.
@@ -303,7 +317,7 @@ Object.assign(Zusia, {
 			for (let attr of node.attributes) {
 				let name = attr.name.toLowerCase();
 				let value = attr.value;
-				if (name.startsWith("on") || name === "style" && /url\(\s*['"]?(?!#)|expression|@import/i.test(value)) {
+				if (name.startsWith("on")) {
 					continue;
 				}
 				if (/(^|:)href$/.test(name)) {
@@ -313,7 +327,7 @@ Object.assign(Zusia, {
 					out.setAttributeNS(null, "href", value);
 					continue;
 				}
-				if (/url\(\s*['"]?(?!#)/i.test(value)) {
+				if (!this.inertSvgValue(value)) {
 					continue;
 				}
 				if (attr.namespaceURI && name.includes(":")) {
