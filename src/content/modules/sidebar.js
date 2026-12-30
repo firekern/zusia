@@ -490,14 +490,24 @@ Object.assign(Zusia, {
 		card.appendChild(edit);
 		view.logEl.appendChild(card);
 		if (card.scrollHeight > 150) {
-			card.classList.add("zs-clamped");
-			card.title = "Click to show the whole message";
+			let fold = (clamped) => {
+				card.classList.toggle("zs-clamped", clamped);
+				card.title = clamped ? "Click to show the whole message" : "";
+				toggle.title = clamped ? "Show the whole message" : "Show less";
+				toggle.setAttribute("aria-expanded", String(!clamped));
+			};
+			// The card holds links and buttons, so it cannot be a button too: the keyboard gets one of its own.
+			let toggle = this.iconButton(view.doc, "zs-small zs-user-expand", "Show the whole message", "chevron", (event) => {
+				event.stopPropagation();
+				fold(!card.classList.contains("zs-clamped"));
+			});
+			card.insertBefore(toggle, edit);
 			card.addEventListener("click", () => {
 				if (!view.doc.defaultView.getSelection().toString()) {
-					card.classList.toggle("zs-clamped");
-					card.title = card.classList.contains("zs-clamped") ? "Click to show the whole message" : "";
+					fold(!card.classList.contains("zs-clamped"));
 				}
 			});
+			fold(true);
 		}
 		this.scrollToEnd(view.logEl);
 		return card;

@@ -160,3 +160,32 @@ test("closing a menu folds its own button only, not every open section of the ch
 	assert.equal(activity.getAttribute("aria-expanded"), "true", "its steps are still on screen");
 	assert.equal(error.querySelector(".zs-error-head").getAttribute("aria-expanded"), "true", "so are the error's details");
 });
+
+// jsdom lays nothing out: a long message is one whose card says it is tall.
+function longMessage(env) {
+	Object.defineProperty(env.window.HTMLElement.prototype, "scrollHeight", { value: 400, configurable: true });
+	return env.plugin.appendUser(env.view, "A long passage. ".repeat(60));
+}
+
+test("a long message of yours opens and folds with a button, not only with a click on the card", () => {
+	const env = chat();
+	const card = longMessage(env);
+	const toggle = card.querySelector("button.zs-user-expand");
+	assert.ok(card.classList.contains("zs-clamped"));
+	assert.equal(toggle.getAttribute("aria-expanded"), "false");
+	assert.equal(toggle.getAttribute("aria-label"), "Show the whole message");
+	toggle.click();
+	assert.equal(card.classList.contains("zs-clamped"), false);
+	assert.equal(toggle.getAttribute("aria-expanded"), "true");
+	assert.equal(toggle.title, "Show less");
+	card.click();
+	assert.ok(card.classList.contains("zs-clamped"), "the card itself still answers a click");
+	assert.equal(toggle.getAttribute("aria-expanded"), "false", "and the button says so");
+	assert.equal(toggle.title, "Show the whole message");
+	assert.equal(card.hasAttribute("role"), false, "a card holding buttons and links is not itself a button");
+});
+
+test("a short message has nothing to open", () => {
+	const { plugin, view } = chat();
+	assert.equal(plugin.appendUser(view, "Why?").querySelector(".zs-user-expand"), null);
+});

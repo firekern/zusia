@@ -84,8 +84,10 @@
 	white-space: pre-wrap;
 }
 /* Long prompts: clamped with a fade, click to expand (Beaver user request view). */
-/* Beaver's edit affordance: appears in the corner on hover. */
-.zs-user-edit {
+/* Beaver's edit affordance: appears in the corner on hover. A clamped message has a
+   second one beside it, which opens it from the keyboard. */
+.zs-user-edit,
+.zs-user-expand {
 	position: absolute;
 	top: 5px;
 	right: 5px;
@@ -93,11 +95,17 @@
 	background: var(--zs-raised) !important;
 	transition: opacity 0.12s ease;
 }
-.zs-user:hover .zs-user-edit,
-.zs-user-edit:focus-visible {
+.zs-user-expand {
+	right: 29px;
+}
+.zs-user-expand[aria-expanded="true"] .zs-i {
+	transform: rotate(180deg);
+}
+.zs-user:hover :is(.zs-user-edit, .zs-user-expand),
+:is(.zs-user-edit, .zs-user-expand):focus-visible {
 	opacity: 1;
 }
-.zs-user-edit:hover {
+:is(.zs-user-edit, .zs-user-expand):hover {
 	background: var(--zs-overlay) !important;
 }
 .zs-user.zs-clamped {
