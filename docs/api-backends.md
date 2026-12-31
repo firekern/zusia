@@ -26,7 +26,7 @@ Within one Zotero instance, Unsloth requests sharing an endpoint keep their mode
 
 API keys are separate from normal preferences. On versions exposing Zotero's OS key store, keys are encrypted there; on older versions they stay in memory for the session and must be entered again after restarting. Endpoint changes require their own key. A connection check lists models without starting an inference.
 
-Protocol references: [Ollama compatibility](https://docs.ollama.com/api/openai-compatibility), [Unsloth API](https://unsloth.ai/docs/basics/api). Streaming uses bundled **eventsource-parser 4.1.3**, built with **esbuild 0.28.2** for Firefox 115 and later; no CDN or Node runtime is needed in Zotero.
+Protocol references: [Ollama compatibility](https://docs.ollama.com/api/openai-compatibility), [Unsloth API](https://unsloth.ai/docs/basics/api). Streaming uses bundled **eventsource-parser 4.1.4**, built with **esbuild 0.28.2** for Firefox 115 and later; no CDN or Node runtime is needed in Zotero.
 
 ## Background calls
 
