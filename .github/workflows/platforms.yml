@@ -67,6 +67,13 @@ jobs:
           hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" "$RUNNER_TEMP/zotero.dmg"
           cp -R "$RUNNER_TEMP/dmg/Zotero.app" "$RUNNER_TEMP/Zotero.app"
           hdiutil detach "$RUNNER_TEMP/dmg"
+      # The runner has none of the assistants: without a command to find, the model
+      # menu is empty and the tester stops there. The Linux image has the same stubs.
+      - name: Install the stub assistants
+        run: |
+          sudo install -m 755 test/integration/linux/cli-stub /usr/local/bin/agy
+          sudo ln -s agy /usr/local/bin/claude
+          sudo ln -s agy /usr/local/bin/codex
       - name: Run the checks inside Zotero ${{ matrix.zotero }} for macOS
         env:
           ZOTERO_APP: ${{ runner.temp }}/Zotero.app

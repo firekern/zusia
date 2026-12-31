@@ -22,9 +22,10 @@ RUN curl -fsSL "https://download.zotero.org/client/release/${ZOTERO_VERSION}/Zot
 	&& rm /tmp/zotero.zip
 
 # A prefix built at image time keeps the first-run wineboot (minutes under
-# emulation) out of every test run.
+# emulation) out of every test run. Wine's errors are let through for this step
+# alone: silenced, a prefix that cannot be made fails the build without a reason.
 ENV WINEPREFIX=/wine WINEARCH=win64 WINEDEBUG=-all XDG_RUNTIME_DIR=/tmp/xdg
-RUN mkdir -m700 /tmp/xdg && wineboot --init && wineserver --wait
+RUN mkdir -m700 /tmp/xdg && WINEDEBUG=err+all wineboot --init && wineserver --wait
 
 # Gecko's launcher process starts the real one with ntdll patched for its DLL
 # blocklist, and under Wine that child dies at once. The launcher records the
