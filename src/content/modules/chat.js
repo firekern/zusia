@@ -22,9 +22,9 @@ Object.assign(Zusia, {
 		let doc = root.ownerDocument;
 		let chip = this.el(doc, "span", "zs-context-chip");
 		chip.title = (info.title ? info.title + "\n" : "") +
-			(this.getPref("fullText") === false
-				? "Answers use the title, authors, abstract and your annotations, not the paper's full text"
-				: "Answers use the paper's full text, its metadata and your annotations");
+			(this.sendingFullText()
+				? "Answers use the paper's full text, its metadata and your annotations"
+				: "Of the paper, answers use the title, authors, abstract and your annotations, not the paper's full text");
 		chip.append(this.svgIcon(doc, "paper", "zs-context-icon"), this.el(doc, "span", "zs-context-label", info.label));
 		if (info.reading) {
 			chip.append(this.el(doc, "span", "zs-context-reading", info.reading));
@@ -455,7 +455,8 @@ Object.assign(Zusia, {
 		this.renderPaperChip(root, info);
 		this.renderPaperTitle(root, info);
 		this.renderAttachments(view);
-		this.renderMessages(view, history);
+		// The exchange a running Retry asks again is off the screen until it is replaced.
+		this.renderMessages(view, history.slice(0, this._pending.get(ctx.dir)?.replace ?? history.length));
 		this.applyJump(view);
 		this.updateReading(view).catch(e => this.logError("updateReading", e));
 
@@ -528,7 +529,7 @@ Object.assign(Zusia, {
 		return true;
 	},
 
-	startRequest(view, text, images = [], modes = this.activeModes(), { selection = null } = {}) {
+	startRequest(view, text, images = [], modes = this.activeModes(), { selection = null, replace = null } = {}) {
 		let question = (text || "").trim();
 		if ((!question && !images.length) || this._pending.has(view.ctx.dir)) {
 			return;
@@ -551,6 +552,7 @@ Object.assign(Zusia, {
 			images,
 			modes,
 			selection,
+			replace,
 			backend,
 			apiConfig: this.isAPIBackend(backend) ? this.getAPIConfig(backend) : null,
 			model: this.getModel(backend),

@@ -375,7 +375,10 @@ test("clarifications file: records are appended to clarifications.json in the pa
 		getContentsAsync: async path => files[path],
 		putContentsAsync: async (path, text) => { files[path] = text; },
 	};
-	window.OS = { Path: { join: (...p) => p.join("/") }, File: { exists: async path => path in files } };
+	window.OS = { Path: { join: (...p) => p.join("/") }, File: {
+		exists: async path => path in files,
+		move: async (from, to) => { files[to] = files[from]; delete files[from]; },
+	} };
 	assert.deepEqual([...await plugin.loadClarifications("/d")], []);
 	await plugin.appendClarification("/d", { id: "a", passage: "one" });
 	await plugin.appendClarification("/d", { id: "b", passage: "two" });

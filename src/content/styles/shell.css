@@ -118,6 +118,17 @@
 	background: var(--material-sidepane);
 	border-inline-end: var(--material-panedivider);
 	color: var(--fill-primary);
+	/* As .zs-root has it, for the dock's own parts, which are outside it. */
+	--zs-accent-ink: color-mix(in srgb, var(--zs-accent, var(--accent-blue)) 60%, var(--fill-primary));
+}
+@media (prefers-color-scheme: dark) {
+	.zs-dock {
+		--zs-accent-ink: color-mix(in srgb, var(--zs-accent, var(--accent-blue)) 36%, var(--fill-primary));
+	}
+}
+:is(.zs-dock-tip, .zs-dock-rail) :focus-visible {
+	outline: 2px solid var(--zs-accent-ink);
+	outline-offset: 1px;
 }
 .zs-dock[data-side="right"] {
 	border-inline-end: none;
@@ -194,24 +205,20 @@
 .zs-dock-tip-button:hover {
 	filter: brightness(0.96);
 }
-.zs-dock-tip-button:focus-visible {
-	outline: 2px solid var(--zs-accent, var(--accent-blue));
-	outline-offset: 1px;
-}
 .zs-dock-rail {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	padding: 6px 4px;
 }
-/* The rail is outside .zs-root: of the --zs-* variables only the accent reaches it, set on the dock. */
+/* The rail is outside .zs-root: of the --zs-* variables only the accent and its ink reach it, set on the dock. */
 .zs-dock-rail .zs-icon {
 	appearance: none;
 	margin: 0;
 	width: 28px;
 	height: 28px;
 	border-radius: 5px;
-	color: var(--zs-accent) !important;
+	color: var(--zs-accent-ink) !important;
 }
 .zs-dock-rail .zs-icon:hover {
 	background: color-mix(in srgb, var(--zs-accent) 14%, transparent);
@@ -238,6 +245,12 @@
 .zs-dock-resizer:hover,
 .zs-dock-resizing .zs-dock-resizer {
 	background: color-mix(in srgb, var(--accent-blue) 35%, transparent);
+}
+/* As tall as the window: a ring around it would be cut at both ends, so it is filled. */
+.zs-dock-resizer:focus-visible {
+	outline: 2px solid var(--zs-accent-ink);
+	outline-offset: -2px;
+	background: var(--zs-accent-ink);
 }
 .zs-dock .zs-header-title,
 .zs-dock .zs-view-chat,

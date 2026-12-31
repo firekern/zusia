@@ -63,6 +63,9 @@ Object.assign(Zusia, {
 			let text = ref.querySelector(".zs-ref-text");
 			ref.classList.toggle("zs-ref-ok", !!target);
 			ref.classList.toggle("zs-ref-missing", !target);
+			// It leads nowhere, so the keyboard passes it by.
+			ref.tabIndex = target ? 0 : -1;
+			ref.setAttribute("aria-disabled", String(!target));
 			if (target && target.el.dataset.env) {
 				let box = target.el;
 				let title = box.querySelector(":scope > .zs-env-head .zs-env-title");

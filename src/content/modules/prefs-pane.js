@@ -528,9 +528,10 @@ Object.assign(Zusia, {
 		card.body.appendChild(this.row(doc, "Answer language", languageSelect,
 			"The assistants answer in this language whatever language you write in."));
 		card.body.appendChild(this.row(doc, "Send the paper's full text",
-			this.switchControl(doc, this.getPref("fullText") !== false, v => this.setPref("fullText", v)),
+			this.switchControl(doc, this.sendingFullText(), v => this.setPref("fullText", v)),
 			"The text Zotero extracts from the PDF, EPUB or snapshot goes to the assistant on your computer, " +
-			"so answers come from the paper and not just its abstract. Off: only the metadata, abstract and your annotations."));
+			"so answers come from the paper and not just its abstract. Off: of the paper, only the metadata, abstract and your annotations go. " +
+			"What you write or attach, the chat and the reading memory still go with each question, and an earlier answer can quote the paper: start a new chat, and reset the memory, to leave those out."));
 		card.body.appendChild(this.row(doc, "Track reading progress",
 			this.switchControl(doc, this.trackingReading(), v => this.setPref("trackReading", v)),
 			"Zusia notes the pages you turn to in Zotero's reader, so the assistant knows where you are and what " +

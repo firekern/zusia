@@ -5,29 +5,51 @@ Object.assign(Zusia, {
 	// Clarifications: what was asked about highlighted text, and the answer
 	// ---------------------------------------------------------------------
 
-	async loadClarifications(dir) {
-		let path = OS.Path.join(dir, "clarifications.json");
-		try {
-			if (!(await OS.File.exists(path))) {
-				return [];
+	loadClarifications(dir) {
+		return this.readJSON(OS.Path.join(dir, "clarifications.json"), []);
+	},
+
+	saveClarifications(dir, list) {
+		return this.writeAtomic(OS.Path.join(dir, "clarifications.json"), JSON.stringify(list, null, 2));
+	},
+
+	// Read and rewritten under the folder's lock, like the chat.
+	updateClarifications(dir, change) {
+		return this.withDirLock(dir, async () => this.saveClarifications(dir, change(await this.loadClarifications(dir))));
+	},
+
+	appendClarification(dir, record) {
+		return this.updateClarifications(dir, list => [...list, record]);
+	},
+
+	// Scrolls to the question a clarification came from. Its index holds for the chat it
+	// was asked in, and only until an earlier exchange goes: the question itself decides,
+	// in the chat on screen and then in the ones put away, which is opened as a search
+	// result would be.
+	async showClarification(view, entry) {
+		let { dir } = view.ctx;
+		let place = questions => (questions[entry.messageIndex] === entry.question ? entry.messageIndex : questions.indexOf(entry.question));
+		let index = place([...view.logEl.children].filter(n => n.matches(".zs-user, .zs-turn"))
+			.map(n => (n.matches(".zs-user") ? n.dataset.text : null)));
+		if (index < 0 && !this._pending.has(dir)) {
+			for (let { path } of await this.listArchives(dir)) {
+				let found = place((await this.readJSON(path, [])).map(m => (m.role === "user" ? m.text : null)));
+				let restored = found < 0 ? null : await this.swapChat(dir, path);
+				if (restored) {
+					this.renderMessages(view, restored);
+					index = found;
+					break;
+				}
 			}
-			let list = JSON.parse(await Zotero.File.getContentsAsync(path));
-			return Array.isArray(list) ? list : [];
 		}
-		catch (e) {
-			this.log("loadClarifications failed: " + e);
-			return [];
+		if (index < 0) {
+			this.appendMemo(view, this._pending.has(dir)
+				? "That question is in another chat of this paper. Open it once the answer is done."
+				: "That question is no longer in any chat of this paper.");
+			return;
 		}
-	},
-
-	async saveClarifications(dir, list) {
-		await Zotero.File.putContentsAsync(OS.Path.join(dir, "clarifications.json"), JSON.stringify(list, null, 2));
-	},
-
-	async appendClarification(dir, record) {
-		let list = await this.loadClarifications(dir);
-		list.push(record);
-		await this.saveClarifications(dir, list);
+		this._jump = { dir, index };
+		this.applyJump(view);
 	},
 
 	// A panel over the chat: the list of clarifications, or one of them in full.
@@ -104,14 +126,13 @@ Object.assign(Zusia, {
 			}
 			let answer = this.el(doc, "div", "zs-msg zs-rich zs-clar-answer");
 			this.renderRich(doc, answer, entry.answer || "");
-			let run = [(this.BACKENDS[entry.backend] || {}).label, entry.model && this.modelLabel(entry.backend, entry.model)].filter(Boolean).join(" · ");
+			let run = [(this.BACKENDS[entry.backend] || {}).label, entry.model && this.modelLabel(entry.backend, entry.model), this.cutShort(entry)].filter(Boolean).join(" · ");
 			section("answer", run ? "Answer · " + run : "Answer", answer);
 
 			let actions = this.el(doc, "div", "zs-clar-actions");
 			let chat = this.iconButton(doc, "zs-clar-chat", "Show in the chat", "newChat", () => {
 				closePanel();
-				this._jump = { dir: view.ctx.dir, index: entry.messageIndex };
-				this.applyJump(view);
+				this.showClarification(view, entry).catch(e => this.logError("showClarification", e));
 			});
 			let pdf = this.iconButton(doc, "zs-clar-pdf", "Open the passage in the PDF", "openPdf", () => {
 				let location = entry.position ? { position: entry.position } : entry.pageLabel ? { pageLabel: entry.pageLabel } : undefined;
@@ -125,7 +146,7 @@ Object.assign(Zusia, {
 			let remove = this.iconButton(doc, "zs-clar-delete", "Delete this clarification", "trash", async () => {
 				list = list.filter(e => e !== entry);
 				showList();
-				await this.saveClarifications(view.ctx.dir, [...list].sort((a, b) => (a.ts || 0) - (b.ts || 0)));
+				await this.updateClarifications(view.ctx.dir, stored => stored.filter(e => e.id !== entry.id));
 			});
 			actions.append(chat, pdf, copy, this.el(doc, "span", "zs-spacer"), remove);
 			detail.insertBefore(actions, detail.firstChild);

@@ -384,21 +384,26 @@ Object.assign(Zusia, {
 				return text.slice(0, open.index) + "```svg-pending\n```";
 			}
 		}
-		let rawSvg = text.lastIndexOf("<svg");
-		if (rawSvg >= 0 && text.indexOf("</svg>", rawSvg) < 0 && /(^|\n)[ \t]*$/.test(text.slice(0, rawSvg))) {
+		// Code is not maths, nor is \$, nor the \\ of a \\[2pt] row break. They are blanked at the
+		// same length, so that a position found in what is left is one in the text. The last
+		// block or span may still be open; a doubled ` is a LaTeX quotation mark.
+		let prose = text.replace(/^[ \t>]*```[^\n]*(?:\n(?![ \t>]*```)[^\n]*)*(?:\n[ \t>]*```[^\n]*)?|`[^`\n]+`|(?<!`)`[^`\n]+$(?![^])|\\[\\$]/gm,
+			code => code.replace(/[^\n]/g, " "));
+		let rawSvg = prose.lastIndexOf("<svg");
+		if (rawSvg >= 0 && prose.indexOf("</svg>", rawSvg) < 0 && /(^|\n)[ \t]*$/.test(text.slice(0, rawSvg))) {
 			return text.slice(0, rawSvg) + "```svg-pending\n```";
 		}
-		let openDisplay = (text.match(/\$\$/g) || []).length % 2 === 1;
+		let openDisplay = (prose.match(/\$\$/g) || []).length % 2 === 1;
 		if (openDisplay) {
-			return text.slice(0, text.lastIndexOf("$$"));
+			return text.slice(0, prose.lastIndexOf("$$"));
 		}
-		let lastLine = text.slice(text.lastIndexOf("\n") + 1);
-		let dollars = (lastLine.replace(/\\\$/g, "").match(/\$/g) || []).length;
+		let lastLine = prose.slice(prose.lastIndexOf("\n") + 1);
+		let dollars = (lastLine.match(/\$/g) || []).length;
 		if (dollars % 2 === 1) {
-			return text.slice(0, text.length - lastLine.length + lastLine.lastIndexOf("$"));
+			return text.slice(0, prose.lastIndexOf("$"));
 		}
-		let openBracket = text.lastIndexOf("\\[") > text.lastIndexOf("\\]");
-		return openBracket ? text.slice(0, text.lastIndexOf("\\[")) : text;
+		let openBracket = prose.lastIndexOf("\\[") > prose.lastIndexOf("\\]");
+		return openBracket ? text.slice(0, prose.lastIndexOf("\\[")) : text;
 	},
 
 	renderCodeBlock(doc, code, language) {

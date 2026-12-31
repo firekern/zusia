@@ -123,16 +123,17 @@ const quick = e => { e.window.Zotero.Promise.delay = ms => pause(Math.min(ms, 5)
 test("a streamed answer has no fixed time limit: only silence ends it", async () => {
 	const e = env("openai", { baseURL: "https://api.example/v1" }), p = e.plugin, state = manual(e);
 	quick(e);
-	p.API_IDLE_MS = 60;
+	// Wide apart, so a busy machine that wakes late does not look like silence.
+	p.API_IDLE_MS = 240;
 	let chunks = 0;
 	const answer = p.apiHTTPRequest("openai", p.getAPIConfig("openai"), "/chat/completions", { body: {}, headers: {}, slow: true, onChunk: () => { chunks++; } });
 	await pause(0);
 	assert.equal(state.options.timeout, 0, "Zotero's limit counts the whole request, so it is switched off");
-	for (let i = 0; i < 12; i++) { await pause(20); state.send("x"); }
+	for (let i = 0; i < 24; i++) { await pause(40); state.send("x"); }
 	assert.equal(state.cancelled, false, "four times the silence limit, and still running");
 	state.resolve();
 	await answer;
-	assert.equal(chunks, 12);
+	assert.equal(chunks, 24);
 	e.window.close();
 });
 

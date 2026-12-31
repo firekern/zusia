@@ -87,6 +87,15 @@ Object.assign(Zusia, {
 		});
 	},
 
+	// Says `text` to a screen reader, through the chat's live region. Nothing where there is none.
+	announce(root, text) {
+		let region = root.querySelector(".zs-announcer");
+		if (region) {
+			// Spoken when its text changes: said again, it ends in a space nobody hears.
+			region.textContent = region.textContent === text ? text + "\u00a0" : text;
+		}
+	},
+
 	// A sheet over the chat (Clarifications, Reading memory): one at a time, closed by its
 	// button or Escape. The caller fills `body` and may add to `head`.
 	openPanel(root, { label, icon, className = "" }) {
@@ -183,7 +192,6 @@ Object.assign(Zusia, {
 			menu._cleanup?.();
 			menu.remove();
 		}
-		root.querySelectorAll('[aria-expanded="true"]').forEach(b => b.setAttribute("aria-expanded", "false"));
 	},
 
 	// `build(menu)` fills the menu; it may be called again to refresh it in place.
@@ -275,6 +283,7 @@ Object.assign(Zusia, {
 		menu._cleanup = () => {
 			doc.removeEventListener("mousedown", onPointer, true);
 			doc.removeEventListener("keydown", onKey, true);
+			anchor.setAttribute("aria-expanded", "false");
 		};
 		win.setTimeout(() => (menu.querySelector('.zs-menu-item[aria-checked="true"]:not(:disabled)')
 			|| menu.querySelector(stops))?.focus(), 0);

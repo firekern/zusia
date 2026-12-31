@@ -7,7 +7,6 @@
 	/* The answers' gutter: the buddy's face, and the gap to the text. */
 	--zs-vis-avatar: 28px;
 	--zs-vis-gutter: calc(var(--zs-vis-avatar) + 9px);
-	--zs-vis-ink: color-mix(in srgb, var(--zs-accent) 60%, var(--zs-text));
 	--zs-vis-face: var(--zs-accent-ink);
 	--zs-vis-soft-shadow: 0 10px 24px -16px color-mix(in srgb, var(--zs-accent) 60%, transparent);
 }
@@ -35,11 +34,6 @@
 		--zs-vis-deep: color-mix(in srgb, var(--zs-ground) 72%, black);
 		--zs-glass-tint: color-mix(in oklch, var(--zs-accent) 12%, color-mix(in srgb, white 8%, var(--zs-vis-deep)));
 		--zs-glass-strong-tint: color-mix(in oklch, var(--zs-accent) 10%, color-mix(in srgb, white 4%, var(--zs-vis-deep)));
-	}
-	/* A dark accent on its own tint would leave the buddy's face too faint to make out. */
-	.zs-root[data-layout="visual"] {
-		--zs-vis-ink: color-mix(in srgb, var(--zs-accent) 45%, var(--zs-text));
-		--zs-vis-face: var(--zs-vis-ink);
 	}
 	.zs-root[data-layout="visual"][data-style="glass"]:not([data-bg="image"]) > .zs-backdrop::after {
 		background:
@@ -78,10 +72,6 @@
 		var(--zs-raised);
 	box-shadow: var(--zs-glass-sheen, none), var(--zs-vis-soft-shadow);
 }
-.zs-root[data-layout="visual"] .zs-paper-card:focus-visible {
-	outline: 2px solid var(--zs-accent);
-	outline-offset: 2px;
-}
 .zs-root[data-layout="visual"] .zs-paper-card-icon {
 	width: 34px;
 	height: 34px;
@@ -96,12 +86,9 @@
 	fill: currentColor;
 	opacity: 0.3;
 }
-/* Over the card's tint Zotero's muted grey and the accent ink fall just short of 4.5:1. */
+/* Over the card's tint the muted grey falls just short of 4.5:1. */
 .zs-root[data-layout="visual"] :is(.zs-paper-card-byline, .zs-paper-card-status) {
 	color: color-mix(in srgb, var(--zs-muted) 60%, var(--zs-text));
-}
-.zs-root[data-layout="visual"] .zs-paper-card-reading {
-	color: var(--zs-vis-ink);
 }
 .zs-root[data-layout="visual"] .zs-paper-card-progress {
 	height: 6px;
@@ -255,10 +242,6 @@
 .zs-root[data-layout="visual"]:not([data-chatting="true"]) .zs-pill:hover:not(:disabled) {
 	background: color-mix(in srgb, var(--zs-vis-hue) 14%, var(--zs-raised));
 	border-color: color-mix(in srgb, var(--zs-vis-hue) 55%, transparent) !important;
-}
-.zs-root[data-layout="visual"] .zs-pill:focus-visible {
-	outline: 2px solid var(--zs-accent);
-	outline-offset: 2px;
 }
 /* Two cards side by side leave a narrow panel no room for the label beside the icon,
    so there the icon sits above it. */

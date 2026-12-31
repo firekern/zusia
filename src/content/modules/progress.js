@@ -211,7 +211,7 @@ Object.assign(Zusia, {
 	async updateReading(view) {
 		let { ctx } = view;
 		let reader = this.readerFor(ctx, Zotero.getMainWindow());
-		if (!reader || this.getPref("fullText") === false) {
+		if (!reader || !this.sendingFullText()) {
 			this.refreshReadingChips(ctx.dir);
 			return;
 		}

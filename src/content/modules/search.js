@@ -182,7 +182,13 @@ Object.assign(Zusia, {
 			if (this._pending.has(chat.dir)) {
 				return;
 			}
-			await this.swapInArchive(chat.dir, chat.path, chat.history);
+			if (!(await this.swapChat(chat.dir, chat.path))) {
+				let shown = this._views.get(root);
+				if (shown) {
+					this.appendMemo(shown, this.CHAT_GONE);
+				}
+				return;
+			}
 		}
 		this._jump = { dir: chat.dir, index };
 		let view = this._views.get(root);

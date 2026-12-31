@@ -183,14 +183,15 @@ Object.assign(Zusia, {
 					parent.appendChild(this.renderRef(doc, url.slice(1), label));
 				}
 				else if (/^https?:\/\//.test(url)) {
-					let link = this.el(doc, this._noteMode ? "a" : "span", "zs-link");
-					if (this._noteMode) {
-						link.setAttribute("href", url);
-					}
-					else {
+					let link = this.el(doc, "a", "zs-link");
+					link.setAttribute("href", url);
+					if (!this._noteMode) {
 						link.title = url;
-						link.setAttribute("role", "link");
-						link.addEventListener("click", () => Zotero.launchURL(url));
+						// Followed as a link, it would load the page over Zotero's own window.
+						link.addEventListener("click", (event) => {
+							event.preventDefault();
+							Zotero.launchURL(url);
+						});
 					}
 					this.renderInline(doc, link, label);
 					parent.appendChild(link);
@@ -350,7 +351,10 @@ Object.assign(Zusia, {
 				tag: tag ? (tag[1] ? tag[2].trim() : "(" + tag[2].trim() + ")") : null,
 			};
 		}).filter(eq => eq.labels.length || eq.tag);
-		let refs = [];
+		let refs = new Map();
+		// A token of this formula alone: with a fixed one, a \text{…} of the model's own could
+		// spell it and be taken for a reference.
+		let mark = "zsref" + Math.random().toString(36).slice(2) + "n";
 		tex = source.replace(/\\label\{([^{}]*)\}/g, "").replace(/\\(?:eq)?ref\{([^{}]*)\}/g, (m, label) => {
 			// \hbox, unlike \text, is never merged with a neighbouring \text into one <mtext>.
 			if (this._noteMode) {
@@ -358,8 +362,9 @@ Object.assign(Zusia, {
 			}
 			// KaTeX rewrites some characters of text (' becomes ’), so the <mtext> is found
 			// again by a numbered token, not by the label.
-			refs.push({ command: m, label: label.trim() });
-			return "\\hbox{zsref" + (refs.length - 1) + "}";
+			let token = mark + refs.size;
+			refs.set(token, { command: m, label: label.trim() });
+			return "\\hbox{" + token + "}";
 		}).trim();
 		if (this._noteMode) {
 			// Zotero's note editor stores maths as TeX in these elements and renders it itself.
@@ -370,18 +375,19 @@ Object.assign(Zusia, {
 		}
 
 		let math = this.texToMathML(doc, tex, displayMode);
-		if (math && refs.length) {
+		if (math && refs.size) {
 			for (let mtext of math.querySelectorAll("mtext")) {
-				let token = mtext.textContent.match(/^zsref(\d+)$/);
-				if (token) {
-					let ref = refs[token[1]];
+				let ref = refs.get(mtext.textContent);
+				if (ref) {
 					mtext.setAttribute("data-ref", ref.label);
 					mtext.textContent = "(" + ref.label + ")";
 				}
 			}
 			let annotation = math.querySelector("annotation");
 			if (annotation) {
-				annotation.textContent = annotation.textContent.replace(/\\hbox\{zsref(\d+)\}/g, (m, k) => refs[k].command);
+				for (let [token, ref] of refs) {
+					annotation.textContent = annotation.textContent.replace("\\hbox{" + token + "}", () => ref.command);
+				}
 			}
 		}
 		let fallback = () => {

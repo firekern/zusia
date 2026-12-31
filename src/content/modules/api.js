@@ -7,6 +7,8 @@ Object.assign(Zusia, {
 	API_BYTES_PER_TOKEN: 2.5,
 	// How long an answer or a model load may stay silent, and a status call may take.
 	API_IDLE_MS: 5 * 60 * 1000,
+	// A model caught in a loop writes until something stops it; no real answer is this long.
+	API_ANSWER_CHARS: 1024 * 1024,
 	API_SLOW_MS: 30 * 60 * 1000,
 	API_STATUS_MS: 60 * 1000,
 	// Below this a paper's excerpts, the instructions and the answer do not fit together.
@@ -141,21 +143,23 @@ Object.assign(Zusia, {
 	// Zotero's timeout counts the whole request, so it would cut a slow local model off
 	// in the middle of an answer. A `slow` request (an answer, a model load) has none:
 	// it is stopped when the server has sent nothing for a while, and a stream that
-	// keeps arriving never is.
+	// keeps arriving never is. `onChunk` returns true once the answer is complete: some
+	// servers and proxies then hold the connection open, and the wait would lose it.
 	async apiHTTPRequest(backend, config, path, { body, headers, onChunk, onCancel, slow = false } = {}) {
 		let url = this.normalizeAPIURL(config.baseURL) + path;
 		headers = headers || await this.apiHeaders(backend, config);
 		let offset = 0;
 		let parsingError = null;
-		let cancel = null, done = false, silent = false, heard = Date.now();
+		let cancel = null, done = false, silent = false, heard = Date.now(), complete = null;
 		let consume = xhr => {
 			heard = Date.now();
-			if (!onChunk || xhr.status < 200 || xhr.status >= 300 || parsingError) return;
+			if (!onChunk || xhr.status < 200 || xhr.status >= 300 || parsingError || complete) return;
 			let chunk = xhr.responseText.slice(offset);
 			offset = xhr.responseText.length;
-			try { if (chunk) onChunk(chunk); }
+			try { if (chunk && onChunk(chunk)) complete = xhr; }
 			// The rest of a broken stream is never read: cancel, so the server stops writing it.
 			catch (e) { parsingError = e; cancel?.(); }
+			if (complete && !done) cancel?.();
 		};
 		let patience = onChunk ? this.API_IDLE_MS : this.API_SLOW_MS;
 		let watch = async () => {
@@ -181,6 +185,7 @@ Object.assign(Zusia, {
 			});
 		}
 		catch (e) {
+			if (complete) return complete;
 			if (parsingError) throw this.apiStreamError(backend, parsingError);
 			if (silent) {
 				throw new Error("The API server sent nothing for " + Math.max(1, Math.round(patience / 60000)) +
@@ -319,6 +324,7 @@ Object.assign(Zusia, {
 			let delta = choice.delta || choice.message || {};
 			if ((delta.content || delta.reasoning_content || delta.reasoning) && metrics.firstTokenMs === undefined) metrics.firstTokenMs = Date.now() - startedAt;
 			if (typeof delta.content === "string") {
+				if (text.length + delta.content.length > this.API_ANSWER_CHARS) throw new Error("The API answer exceeded its limit.");
 				text += delta.content;
 				onProgress({ text, status: "writing", thinking: false });
 			}
@@ -338,12 +344,13 @@ Object.assign(Zusia, {
 				calls.set(index, call);
 			}
 		};
+		let ended = false;
 		let parser = body.stream ? this.createAPIStreamParser(event => {
-			if (event.data === "[DONE]") return;
-			accept(JSON.parse(event.data));
+			if (event.data === "[DONE]") ended = true;
+			else if (!ended) accept(JSON.parse(event.data));
 		}) : null;
 		let xhr = await this.apiHTTPRequest(backend, config, "/chat/completions", {
-			body, headers, slow: true, onChunk: parser ? chunk => parser.feed(chunk) : null,
+			body, headers, slow: true, onChunk: parser ? chunk => { parser.feed(chunk); return ended; } : null,
 			onCancel: cancel => { control.abort = cancel; if (control.cancelled) cancel(); },
 		});
 		if (!body.stream) {
@@ -352,9 +359,19 @@ Object.assign(Zusia, {
 			catch (e) { throw new Error("Invalid API response. Check the endpoint's Chat Completions support."); }
 			accept(value);
 		}
+		else if (!ended) {
+			// An event counts once a blank line follows it, which a last one may lack.
+			try { parser.feed("\n\n"); }
+			catch (e) {
+				// Cut in the middle: the answer is not complete, as the check below says.
+				if (!(e instanceof SyntaxError)) throw this.apiStreamError(backend, e);
+			}
+		}
+		// Some servers end with [DONE] alone and give no reason.
+		if (ended && !finish && (text.trim() || calls.size)) finish = calls.size ? "tool_calls" : "stop";
 		if (!received || !finish) throw new Error("The API response ended before a complete answer. Retry the question.");
 		// What was written before the limit is still an answer; a tool call cut in half is not.
-		if (finish === "length" && (!text.trim() || calls.size)) throw new Error("The model reached its output or context limit. Increase the output budget or shorten the question.");
+		if (finish === "length" && (!text.trim() || calls.size)) throw this.apiFailure("output", "The model reached its output limit before it finished. Increase the output budget or shorten the question.");
 		if (finish === "content_filter") throw new Error("The provider filtered this response.");
 		metrics.responseMs = Date.now() - startedAt;
 		return { text, reasoning, calls: [...calls.values()], finish, metrics, actualModel, truncated: finish === "length" };
@@ -428,7 +445,8 @@ Object.assign(Zusia, {
 		// Whole question/answer pairs, newest first; never construct orphan tool turns.
 		for (let i = history.length - 1; i >= 1; i--) {
 			if (history[i].role !== "assistant" || history[i - 1].role !== "user") continue;
-			let pair = history.slice(i - 1, i + 1).map(m => ({ role: m.role, content: m.text || "" }));
+			let pair = history.slice(i - 1, i + 1).map(m => ({ role: m.role, content: (m.text || "") +
+				(m.role === "assistant" && this.cutShort(m) ? "\n\n[This answer was " + this.cutShort(m) + ".]" : "") }));
 			let size = this.apiInputSize(pair);
 			if (size > historyBudget) break;
 			recent.unshift(...pair);
@@ -589,7 +607,7 @@ Object.assign(Zusia, {
 			let diagnostic = this.apiDiagnostic(partialText && /connection interrupted|sent nothing/i.test(e.message) ? this.apiFailure("incomplete", e.message) : e);
 			try {
 				let config = request.apiConfig || this.getAPIConfig(backend);
-				this.publishAPIState(backend, config, request.model || "", { loaded: null, diagnostic });
+				this.publishAPIState(backend, config, request.model || "", { loaded: null, actualModel: null, runtime: null, diagnostic });
 			}
 			catch (ignored) {}
 			return { text: "", error: diagnostic.message, diagnostic, partialText };

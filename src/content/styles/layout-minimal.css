@@ -3,9 +3,8 @@
    control is there, but sits back until the pointer or the keyboard comes to it. */
 
 .zs-root[data-layout="minimal"] {
-	/* The quietest a control may be at rest and still be found: 3:1 on the pane in
-	   both themes (muted alone is 4.6:1 in light, 5.2:1 in dark). */
-	--zs-min-dim: color-mix(in srgb, var(--zs-muted) 80%, transparent);
+	/* The quietest a label may be at rest and still be read: 4.5:1. */
+	--zs-min-dim: var(--zs-muted);
 }
 
 .zs-root[data-layout="minimal"] .zs-header-icon,
@@ -103,8 +102,12 @@
 	font-size: 0.86em !important;
 	color: var(--zs-min-dim) !important;
 }
+/* The row clips, and its words start at its edge. */
+.zs-root[data-layout="minimal"][data-chatting="true"] .zs-pill:focus-visible {
+	outline-offset: -2px;
+}
 .zs-root[data-layout="minimal"][data-chatting="true"] .zs-pill:first-child {
-	margin-inline-start: -2px;
+	padding-inline-start: 4px;
 }
 .zs-root[data-layout="minimal"][data-chatting="true"] .zs-pill:hover:not(:disabled),
 .zs-root[data-layout="minimal"][data-chatting="true"] .zs-pill:focus-visible {
@@ -126,13 +129,17 @@
 	box-shadow: none;
 }
 /* Beside the message instead of over its last words, which a short message would hide. */
-.zs-root[data-layout="minimal"] .zs-user:not(.zs-clamped) .zs-user-edit {
+.zs-root[data-layout="minimal"] .zs-user:not(.zs-clamped) :is(.zs-user-edit, .zs-user-expand) {
 	inset-block-start: 50%;
 	inset-inline-end: calc(100% + 3px);
 	transform: translateY(-50%);
 	background: transparent !important;
 }
-.zs-root[data-layout="minimal"] .zs-user:not(.zs-clamped) .zs-user-edit:hover {
+/* Under the other: the margin beside a long message has room for one. */
+.zs-root[data-layout="minimal"] .zs-user:not(.zs-clamped) .zs-user-expand {
+	margin-block-start: 24px;
+}
+.zs-root[data-layout="minimal"] .zs-user:not(.zs-clamped) :is(.zs-user-edit, .zs-user-expand):hover {
 	background: var(--zs-hover) !important;
 }
 
@@ -142,10 +149,8 @@
 	font-size: 0.86em !important;
 	color: var(--zs-min-dim) !important;
 }
-.zs-root[data-layout="minimal"] .zs-activity-head:hover,
-.zs-root[data-layout="minimal"] .zs-activity-head:focus-visible,
-.zs-root[data-layout="minimal"] .zs-activity.zs-open .zs-activity-head {
-	color: var(--zs-muted) !important;
+.zs-root[data-layout="minimal"] .zs-activity-head:is(:hover, :focus-visible) {
+	color: var(--zs-text) !important;
 }
 /* The actions gather under the start of the answer, where reading ends, instead of
    spreading across the whole width. */
@@ -215,7 +220,7 @@
 	border-color: color-mix(in srgb, var(--zs-text) 22%, transparent);
 }
 .zs-root[data-layout="minimal"] .zs-composer:focus-within {
-	border-color: var(--zs-accent-line);
+	border-color: var(--zs-accent-ink);
 }
 /* The faint placeholder is the first thing a new user reads; it says where to type. */
 .zs-root[data-layout="minimal"] .zs-input::placeholder {
@@ -252,8 +257,6 @@
 .zs-root[data-layout="minimal"] .zs-context-chip[role="button"]:focus-visible {
 	border-color: transparent;
 	color: var(--zs-text);
-	outline: 2px solid var(--zs-accent);
-	outline-offset: 1px;
 }
 /* Quiet until the pointer or the keyboard is in the message box. */
 .zs-root[data-layout="minimal"] .zs-composer:not(:hover):not(:focus-within) .zs-controls > :not(.zs-send):not(.zs-spacer) {

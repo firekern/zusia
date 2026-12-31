@@ -194,13 +194,11 @@ Object.assign(Zusia, {
 			if (!closing) {
 				closing = (async () => {
 					ended = true;
-					// A pipe the agent already closed is not an error on the way out.
-					try {
-						await proc.stdin.close();
-					}
-					catch (e) {
-						this.log("closing the ACP stdin: " + e);
-					}
+					// A pipe the agent already closed is not an error on the way out, and one it
+					// never reads can take for ever to close: the kill below does not wait for it.
+					let closed = (async () => proc.stdin.close())();
+					closed.catch(e => this.log("closing the ACP stdin: " + e));
+					await waitFor(closed, 150);
 					await waitFor(exitPromise, 150);
 					if (!exited) {
 						// The same for a process that has gone away since the last check.

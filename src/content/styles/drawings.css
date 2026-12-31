@@ -28,10 +28,6 @@
 	cursor: zoom-in;
 	border-radius: var(--zs-radius-control);
 }
-.zs-figure-canvas:focus-visible {
-	outline: 2px solid var(--zs-accent-line);
-	outline-offset: 2px;
-}
 .zs-figure-canvas svg,
 .zs-lightbox-canvas svg {
 	display: block;

@@ -10,8 +10,8 @@ Object.assign(Zusia, {
 	// `coveredThrough` is the index in chat.json of the last message folded into the memory,
 	// and `epoch` counts the chats (New chat, a restored chat), so a consolidation of the
 	// chat before never moves the new one's `coveredThrough`.
-	// `pendingArchives` ([{file, from}]) are put-away chats not yet folded in, from chat
-	// index `from` on, kept on disk so a quit or a long rate-limit pause loses none, and
+	// `pendingArchives` ([{file, from, epoch}]) are put-away chats not yet folded in, from
+	// chat index `from` on and current in `epoch`, kept on disk so a quit or a long rate-limit pause loses none, and
 	// `generation` counts resets, so a patch computed before one is dropped.
 	async loadMemory(dir) {
 		return Object.assign(ZusiaMap.emptyMemory(), { turns: [], coveredThrough: -1, epoch: 0, pendingArchives: [], generation: 0 },
@@ -22,7 +22,7 @@ Object.assign(Zusia, {
 	// the folder's lock, so a note typed while an answer is recorded is not lost.
 	updateMemory(dir, change) {
 		return this.withDirLock(dir, async () => {
-			let next = change(await this.loadMemory(dir));
+			let next = await change(await this.loadMemory(dir));
 			await this.writeAtomic(this.memoryPath(dir), JSON.stringify(next, null, 1));
 			return next;
 		});

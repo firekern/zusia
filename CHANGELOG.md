@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- 🔒 **With the full text off, nothing of the paper goes.** With *Send the paper's full text* off, Claude Code and Codex still got images of the pages, a section summary could still be written from the text, and a chat begun with the text on went on with it. None of that happens now, and the copies of the text in Zusia's folder are deleted. The chat and the reading memory do still go with each question, and Settings now says so.
+- 🔒 **A PDF cannot speak for you.** A PDF names its own pages, and those names were written among the instructions the assistant trusts. Only what looks like a page number is used now, and a section title is quoted. A drawing can no longer load anything from the network, however its style is spelled.
+- 🔁 **Retry loses nothing.** The old answer stays until the new one is finished; before, a Retry that failed or was stopped had already deleted it. The reading memory takes in the new answer instead of counting the old one.
+- 💾 **What was written before a failure is kept**, marked as incomplete, and *Try again* replaces it. A question you stop while the message box already holds the next one stays in the chat with *Try again*, instead of vanishing.
+- 🗂️ **Previous chats and Search open a chat as it is now.** Opening a search result could bring back an old copy of a chat and delete the newer one.
+- 🧠 **A background memory call that hangs no longer stops all the others** until Zotero restarts, and a chat you put away while one was running is no longer read twice.
+- 📌 **Clarifications**: *Show in the chat* finds the question even in a chat you have put away, and two saved at once no longer lose one.
+- ⌨️ **Without a mouse**: links and references in an answer, a long message that is folded, and the edge of the panel now work from the keyboard, and so do the images of a question. What has the focus is always outlined, grey and coloured text is stronger in light and dark, and a screen reader says when an answer is in.
+- 📖 **An answer that finishes while you read further up** no longer takes you to its end. While an answer is being written, a `$` inside code no longer hides the text after it.
+- 🖼️ More than six images, or one over 10 MB, are refused when you add them, with a line that says so.
+- 🔌 **Failures are read for what they are.** A rate limit or a lost connection in a resumed chat is shown at once, instead of sending the paper and the whole chat again. An effort an ACP agent does not take is said above its answer. API servers that keep the connection open after the last word, or give no reason for ending, no longer lose the answer.
+
 ## 1.9.2
 
 - 🆕 **Zusia runs on Zotero 11.** Zotero 11 turned it off as not compatible.

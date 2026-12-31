@@ -58,7 +58,14 @@ Object.assign(Zusia, {
 				}
 			}
 			note.setNote(html.replace(/<p><img data-zs-drawing="(\d+)"><\/p>/g, (m, i) => replacements[Number(i)]));
-			await note.saveTx();
+			try {
+				await note.saveTx();
+			}
+			catch (e) {
+				// The note is there with holes for its drawings, and saving again would add another.
+				await note.eraseTx();
+				throw e;
+			}
 		}
 		this.log("Saved answer as note " + note.key);
 	},

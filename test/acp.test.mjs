@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadPlugin } from "./load-plugin.mjs";
 import { loadWindowsPlugin } from "./windows-env.mjs";
-import { fakeAgent, flush, stream } from "./acp-fake.mjs";
+import { fakeAgent, flush, stream, withAgent } from "./acp-fake.mjs";
 
 const { plugin } = loadPlugin();
 
@@ -564,20 +564,6 @@ const PERMISSION_OPTIONS = [
 	{ optionId: "always", name: "Always", kind: "allow_always" },
 	{ optionId: "no", name: "Reject", kind: "reject_once" },
 ];
-
-// The shipped agent, started as `fakes` in turn (one fake or a list), each in its own folder.
-function withAgent(fakes, env = loadPlugin()) {
-	const p = env.plugin;
-	const queue = [].concat(fakes);
-	const spawned = [];
-	p.findBinary = async () => "/bin/command-code";
-	p.getDataDir = () => "/data";
-	p.spawnAgent = async (command, args, workdir) => {
-		spawned.push(workdir);
-		return queue.shift().proc;
-	};
-	return { env, p, spawned };
-}
 
 test("acp: a new session gets the whole prompt, and an agent without loadSession keeps no session", async () => {
 	const fake = fakeAgent({ answer: "Because." });

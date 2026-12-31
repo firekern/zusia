@@ -40,6 +40,9 @@
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
+	/* Room for a focus ring, which the scroller would clip; the margin takes it back. */
+	margin: -4px;
+	padding: 4px;
 	user-select: text;
 }
 .zs-clar-item {
@@ -137,7 +140,7 @@
 	flex: 1;
 }
 .zs-clar-delete:hover:not(:disabled) {
-	color: var(--accent-red, #db2c3a) !important;
+	color: var(--zs-error-ink) !important;
 }
 .zs-clar-section {
 	display: flex;
@@ -289,7 +292,7 @@
 	margin-inline-start: auto;
 }
 .zs-memory-delete:hover:not(:disabled) {
-	color: var(--accent-red, #db2c3a) !important;
+	color: var(--zs-error-ink) !important;
 }
 .zs-memory-text {
 	line-height: 1.45;
@@ -317,7 +320,7 @@
 }
 .zs-memory-reset.zs-confirm {
 	border-color: var(--accent-red, #db2c3a);
-	color: var(--accent-red, #db2c3a);
+	color: var(--zs-error-ink);
 }
 /* The sheet is narrow: label and switch on one line, the hint under them. */
 .zs-memory-settings .zs-row {

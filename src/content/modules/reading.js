@@ -102,6 +102,23 @@ Object.assign(Zusia, {
 		}
 	},
 
+	// The full text was turned off: what else in the paper's folder holds the paper goes
+	// too, since Claude and Codex can open any file there. All of it is made again from
+	// the PDF once the text is back on.
+	async removePaperCopies(dir) {
+		this._structures.delete(dir);
+		this._natives.delete(dir);
+		let images = await this.readJSON(OS.Path.join(dir, "cache", "page-images.json"), { pages: {} });
+		let names = [...Object.values(images.pages).map(entry => entry.file),
+			"cache/page-images.json", "cache/pages.json", "cache/structure.json", "cache/native.json"];
+		for (let name of names) {
+			let path = OS.Path.join(dir, ...name.split("/"));
+			if (await OS.File.exists(path)) {
+				await OS.File.remove(path);
+			}
+		}
+	},
+
 	// structure.json for this file version, built once: from memory, from cache/, or from
 	// the page texts. Concurrent calls for one paper (the sidebar rendering while a
 	// question starts) share one build.
@@ -476,7 +493,10 @@ Object.assign(Zusia, {
 		let out = "";
 		let section = s.outlineMethod !== "chunks" ? ZusiaMap.sectionOf(s.outline, i) : null;
 		if (section) {
-			out += ", in section " + ZusiaMap.entryTitle(section);
+			// The note is the one part of a message the assistant is told to trust, and a title
+			// is the PDF's: quoted, and with no bracket that could close the note.
+			let number = /^\d/.test(section.id) ? section.id + " " : "";
+			out += ", in section " + number + "“" + section.title.replace(/\[/g, "(").replace(/\]/g, ")") + "”";
 		}
 		let file = withFiles && this.isBook(files) ? s.files.find(f => f.start <= i && i <= f.end) : null;
 		if (file) {

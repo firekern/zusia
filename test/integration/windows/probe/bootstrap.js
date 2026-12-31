@@ -33,9 +33,11 @@ async function startup() {
 	let scope = { PathUtils, OS };
 	let calls = CALLS.map(([name, ...args]) => {
 		let [object, ...rest] = name.split(".");
-		let fn = rest.reduce((o, key) => o[key], scope[object]);
+		let method = rest.pop();
+		let owner = rest.reduce((o, key) => o[key], scope[object]);
 		try {
-			return { name, args, value: fn(...args) };
+			// On its owner: after 10.0.8 Zotero's OS.Path.join calls this.normalize.
+			return { name, args, value: owner[method](...args) };
 		}
 		catch (e) {
 			return { name, args, error: String(e.message || e) };

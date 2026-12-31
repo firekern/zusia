@@ -123,7 +123,7 @@
 		color-mix(in srgb, var(--zs-accent) 20%, var(--zs-glass)),
 		color-mix(in srgb, var(--tag-purple, #a28ae5) 12%, var(--zs-glass)));
 }
-.zs-root[data-style="glass"] .zs-user-edit {
+.zs-root[data-style="glass"] :is(.zs-user-edit, .zs-user-expand) {
 	background: var(--zs-glass-strong) !important;
 }
 .zs-root[data-style="glass"] .zs-rich pre {
@@ -150,7 +150,7 @@
 	transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .zs-root[data-style="glass"] .zs-composer:focus-within {
-	border-color: color-mix(in srgb, var(--zs-accent) 45%, var(--zs-glass-edge)) !important;
+	border-color: var(--zs-accent-ink) !important;
 	box-shadow:
 		var(--zs-glass-sheen),
 		0 0 0 3px color-mix(in srgb, var(--zs-accent) 16%, transparent),
