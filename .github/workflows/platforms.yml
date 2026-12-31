@@ -14,8 +14,11 @@ permissions:
 
 jobs:
   # The official Windows build of Zotero under Wine, in Docker.
+  # Not ubuntu-latest: Ubuntu 26.04's runner has Docker 29.4.2, which refuses
+  # socketcall, so 32-bit Wine stops at "socket : Function not implemented". Docker
+  # 29.4.3 allows it again: go back once the runner has that.
   windows:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
