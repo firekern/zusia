@@ -1,9 +1,9 @@
 name: Platforms
 
-# Not a release gate: release.yml does not call it and no push runs it. Neither job
-# has been seen to pass on GitHub's runners yet, and the Windows one is Zotero under
-# Wine, which can fail for reasons that are not the plugin's. A gate that does that
-# blocks releases; make it one only after it has run green for a while.
+# Not a release gate: release.yml does not call it and no push runs it. The Windows
+# job is Zotero under Wine, which can fail for reasons that are not the plugin's. A
+# gate that does that blocks releases; make it one only after it has run green for a
+# while.
 on:
   workflow_dispatch:
   schedule:
