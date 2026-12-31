@@ -19,7 +19,14 @@ out="$repo/test/integration/out-windows"
 version="${ZOTERO_VERSION:-10.0.8}"
 image="zusia-zotero-windows:$version"
 
-docker build -q --platform linux/amd64 --build-arg ZOTERO_VERSION="$version" -t "$image" "$here" > /dev/null
+# Not -q: a quiet build that fails names the step but drops what the step printed.
+build_log="$(mktemp)"
+if ! docker build --progress plain --platform linux/amd64 --build-arg ZOTERO_VERSION="$version" -t "$image" "$here" > "$build_log" 2>&1; then
+	echo "The image was not built. Last lines of its log:" >&2
+	tail -60 "$build_log" >&2
+	exit 1
+fi
+rm -f "$build_log"
 # Gecko's software compositor sometimes dies under Wine on emulated x86 before the
 # tester has finished, which says nothing about the plugin: such a run is repeated.
 for attempt in 1 2 3; do
