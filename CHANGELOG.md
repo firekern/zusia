@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.3
 
 - 🔒 **With the full text off, nothing of the paper goes.** With *Send the paper's full text* off, Claude Code and Codex still got images of the pages, a section summary could still be written from the text, and a chat begun with the text on went on with it. None of that happens now, and the copies of the text in Zusia's folder are deleted. The chat and the reading memory do still go with each question, and Settings now says so.
 - 🔒 **A PDF cannot speak for you.** A PDF names its own pages, and those names were written among the instructions the assistant trusts. Only what looks like a page number is used now, and a section title is quoted. A drawing can no longer load anything from the network, however its style is spelled.
